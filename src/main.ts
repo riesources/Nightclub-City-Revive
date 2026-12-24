@@ -34,7 +34,7 @@ function boot(): void {
   const saveNow = () => {
     window.clearTimeout(timer);
     try {
-      repo.save(game.state);
+      repo.save(game.snapshot());
     } catch (err) {
       console.warn('Save failed', err);
     }

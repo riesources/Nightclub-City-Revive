@@ -194,7 +194,7 @@ describe('v8 -> v9 migration and validation', () => {
   it('rejects an unknown location, a parked copy of the current one, and a broken parked club', () => {
     const base = JSON.parse(JSON.stringify(createNewClub(0)));
     expect(validateState({ ...base, location: 'atlantis' }).ok).toBe(false);
-    const slot = { clubName: 'X', room: base.room, furniture: [], staff: [], stock: { drinks: 1 }, stats: { drinksSold: 0, guestsVisited: 0, tipsEarned: 0 }, party: null, celebrity: null };
+    const slot = { clubName: 'X', room: base.room, furniture: [], staff: [], stock: { drinks: 1 }, stats: { drinksSold: 0, guestsVisited: 0, tipsEarned: 0 }, party: null, celebrity: null, parkedAt: 0 };
     expect(validateState({ ...base, parkedClubs: { [STARTER_LOCATION]: slot } }).ok).toBe(false);
     expect(validateState({ ...base, parkedClubs: { twilight_acropolis: slot } }).ok).toBe(true);
     expect(validateState({ ...base, parkedClubs: { twilight_acropolis: { ...slot, room: { cols: 1, rows: 1 } } } }).ok).toBe(false);

@@ -1018,7 +1018,7 @@ export class UI {
       const here = s.location === loc.id;
       const owned = isOwned(s, loc.id);
       const blocker = owned ? null : buyBlocker(s, loc.id);
-      const stars = owned ? starRating(here ? s.popularity : 0) : 0;
+      const stars = owned ? starRating(s.popularity) : 0;
       let action: HTMLElement;
       if (here) action = h('div', { class: 'map-here' }, 'You are here');
       else if (owned)
@@ -1375,7 +1375,7 @@ export class UI {
             {
               class: 'btn',
               onclick: () => {
-                const blob = new Blob([this.repo.exportJson(this.game.state)], { type: 'application/json' });
+                const blob = new Blob([this.repo.exportJson(this.game.snapshot())], { type: 'application/json' });
                 const a = h('a', { href: URL.createObjectURL(blob), download: 'nightclub-revive-save.json' });
                 a.click();
                 URL.revokeObjectURL(a.href);

@@ -82,6 +82,13 @@ export const MIGRATIONS: Record<number, Migration> = {
   7: (raw) => ({ ...structuredClone(raw), inventory: {} }),
   /** v8 -> v9: the world map. Everything so far happened in the starter location. */
   8: (raw) => ({ ...structuredClone(raw), location: 'dj_alley', parkedClubs: {} }),
+  /** v9 -> v10: goals, daily rewards and away time. Clubs count as left when the save was written. */
+  9: (raw) => {
+    const d = structuredClone(raw) as Record<string, unknown>;
+    const at = typeof d.savedAt === 'number' ? d.savedAt : 0;
+    const parked = (d.parkedClubs ?? {}) as Record<string, Record<string, unknown>>;
+    return { ...d, goals: {}, daily: { day: null, streak: 0 }, lastPlayedAt: at, parkedClubs: Object.fromEntries(Object.entries(parked).map(([k, c]) => [k, { ...c, parkedAt: at }])) };
+  },
 };
 
 export type MigrateResult = { ok: true; data: Record<string, unknown> } | { ok: false; reason: string };

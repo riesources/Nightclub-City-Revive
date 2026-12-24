@@ -10,6 +10,8 @@ export const LEVEL_XP: readonly number[] = [
   // Levels 15-21: the Workers panel shows slots unlocking at 17 and 21, so the
   // original went at least that far (CONFIRMED). Thresholds PROPOSED.
   255000, 305000, 360000, 420000, 485000, 555000, 630000,
+  // Levels 22-25 so every place on the map can be reached (Tokyo needs 25). PROPOSED.
+  710000, 795000, 885000, 980000,
 ];
 
 export const LEVEL_TITLES: readonly string[] = [
@@ -35,6 +37,10 @@ export const LEVEL_TITLES: readonly string[] = [
   'Downtown Dynasty',
   'World Tour Titan',
   'Nightclub Legend',
+  'Skyline Sovereign',
+  'Midnight Emperor',
+  'Neon Immortal',
+  'Crown of the City',
 ];
 
 /** Cash awarded on reaching a level. Level 1 = $500 is CONFIRMED; the rest PROPOSED. */
