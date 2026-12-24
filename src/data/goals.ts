@@ -20,8 +20,8 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'earned', name: 'Money Maker', text: 'Earn ${n} from guests', tiers: tiers([1000, 250], [10_000, 1200], [50_000, 4000], [200_000, 12_000], [1_000_000, 40_000]) },
   { id: 'popularity', name: 'Talk of the Town', text: 'Reach {n} popularity', tiers: tiers([50, 400], [200, 1500], [500, 5000], [1000, 15_000]) },
   { id: 'luxury', name: 'High Roller', text: 'Reach {n} luxury in one club', tiers: tiers([200, 500], [500, 1800], [1200, 6000], [3000, 18_000]) },
-  { id: 'parties', name: 'Party Starter', text: 'Hit the guest goal at {n} parties', tiers: tiers([1, 600], [5, 2500], [15, 8000], [40, 20_000]) },
-  { id: 'celebrities', name: 'A-List', text: 'Host {n} celebrity visits', tiers: tiers([1, 600], [5, 2500], [15, 8000], [40, 20_000]) },
+  { id: 'parties', name: 'Party Starter', text: 'Successful parties: {n}', tiers: tiers([1, 600], [5, 2500], [15, 8000], [40, 20_000]) },
+  { id: 'celebrities', name: 'A-List', text: 'Celebrity visits: {n}', tiers: tiers([1, 600], [5, 2500], [15, 8000], [40, 20_000]) },
   { id: 'clubs', name: 'City Empire', text: 'Own {n} clubs', tiers: tiers([2, 5000], [3, 10_000], [4, 20_000]) },
 ];
 

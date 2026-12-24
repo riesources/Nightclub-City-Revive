@@ -2161,7 +2161,7 @@ button {
   align-items: stretch;
   gap: 4px;
   padding: 5px 7px;
-  width: 210px;
+  width: 224px;
   border: 2.5px solid var(--ink);
   border-radius: 10px;
   background: var(--dark-glass);
@@ -2222,7 +2222,7 @@ button {
 }
 
 .np-ends {
-  font-size: 11px;
+  font-size: 10px;
   color: #cfe8ff;
   white-space: nowrap;
 }
@@ -2438,6 +2438,7 @@ button {
   border: 2px solid var(--ink);
   border-radius: 6px;
   background: linear-gradient(180deg, #ffffff, #c8ced8);
+  color: #15121c;
   font: 700 11px/1 Arial, sans-serif;
   cursor: pointer;
 }
@@ -2553,4 +2554,213 @@ button {
 .map-go {
   padding: 3px 12px;
   font-size: 13px;
+}
+
+/* ---- goals and daily reward ------------------------------------------------------ */
+.goals-btn {
+  position: relative;
+}
+
+.goals-btn .inv-count {
+  pointer-events: none;
+}
+
+.goals-panel {
+  width: min(620px, 94vw);
+}
+
+.goals-body {
+  margin-top: 10px;
+  max-height: 66vh;
+  overflow-y: auto;
+}
+
+.daily-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+
+.daily-day {
+  padding: 5px 0;
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  background: rgba(10, 30, 80, 0.5);
+  font-size: 11px;
+  text-align: center;
+}
+
+.daily-day.done {
+  background: #2f8f45;
+}
+
+.daily-day.today {
+  border-color: var(--gold);
+  background: #6a3bc8;
+}
+
+.daily-cash {
+  color: var(--gold);
+  font-weight: 900;
+}
+
+.daily-claim {
+  display: block;
+  margin: 8px auto 12px;
+}
+
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: rgba(10, 30, 80, 0.45);
+}
+
+.goal.ready {
+  border-color: var(--gold);
+}
+
+.goal .btn,
+.goal-done {
+  flex: none;
+  min-width: 104px;
+  text-align: center;
+}
+
+.goal-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.goal-name {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.goal-tiers {
+  color: #ffd166;
+  letter-spacing: 1px;
+}
+
+.goal-text,
+.goal-num {
+  font-size: 11px;
+  font-weight: normal;
+}
+
+.map-waiting {
+  font-size: 12px;
+  font-weight: 800;
+  color: #57ff6a;
+  text-shadow: var(--outline-text);
+}
+
+/* ---- phones and touch ------------------------------------------------------------ */
+@media (pointer: coarse), (max-width: 760px) {
+  .tools {
+    grid-template-columns: repeat(2, 42px);
+  }
+
+  .tool {
+    width: 42px;
+    height: 42px;
+    padding: 8px;
+  }
+
+  .btn.tiny {
+    min-height: 34px;
+    padding: 4px 12px;
+  }
+
+  .club-name {
+    padding: 8px 4px;
+  }
+}
+
+/* The map becomes a list, so names and buttons have room. */
+@media (max-width: 760px) {
+  .building .tools {
+    bottom: 178px;
+  }
+
+  .map-board {
+    height: auto;
+    background: linear-gradient(#1a1442, #241a3d 60%, #17301f);
+    max-height: 64vh;
+    overflow-y: auto;
+  }
+
+  .map-roads {
+    display: none;
+  }
+
+  .map-node {
+    position: static;
+    transform: none;
+    width: auto;
+    display: grid;
+    grid-template-columns: 62px 1fr auto;
+    column-gap: 10px;
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    text-align: left;
+    align-items: center;
+  }
+
+  .map-ring {
+    grid-row: 1 / span 3;
+    width: 54px;
+    height: 28px;
+  }
+
+  .map-name,
+  .map-req,
+  .map-stars,
+  .map-waiting {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .map-go,
+  .map-soon,
+  .map-here {
+    grid-column: 3;
+    grid-row: 1 / span 3;
+  }
+
+  .map-go {
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 520px) {
+  /* below the party button and scores, which fill the top right corner */
+  .tube {
+    top: 196px;
+  }
+
+  .mode-bar {
+    top: 196px;
+    left: 8px;
+    transform: none;
+    width: max-content;
+    max-width: calc(100vw - 80px);
+    flex-wrap: wrap;
+  }
+
+  .daily-days {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .goal .btn,
+  .goal-done {
+    min-width: 84px;
+    padding: 8px 6px;
+    font-size: 12px;
+  }
 }

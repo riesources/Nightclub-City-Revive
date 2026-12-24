@@ -55,6 +55,8 @@ function boot(): void {
     /* per-viewer preference only */
   }
   const ui = new UI(game, ix, repo, music, document.getElementById('ui')!);
+  // Pick up where the last visit stopped: paid-for events resume, staffed clubs earned a little.
+  if (loaded.status === 'ok') game.resume(loaded.state.lastPlayedAt, Date.now());
   const scene = new ClubScene(game, ix, {
     onSelectGuest: (id) => ui.selectGuest(id),
     onSelectFurniture: (id) => ui.selectFurniture(id),
@@ -81,7 +83,7 @@ function boot(): void {
   if (!persistent) ui.toast('Browser storage is unavailable - progress will not be saved.', 'error', 6000);
 
   // Dev/test hook for automated smoke tests.
-  (window as unknown as { __ncr: unknown }).__ncr = { game, ix, repo, music };
+  (window as unknown as { __ncr: unknown }).__ncr = { game, ix, repo, music, scene };
 }
 
 boot();
