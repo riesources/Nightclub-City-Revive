@@ -1,23 +1,22 @@
 import Phaser from 'phaser';
 import { getFurnitureDef } from '../data/furnitureCatalog';
-import { STARTER_LOCATION, getLocation } from '../data/locations';
 import { getParty } from '../data/parties';
 import { tuning } from '../data/tuning';
 import { isPlaying } from '../domain/dj';
 import { partyActive } from '../domain/party';
 import type { Game, GameEvent } from '../domain/game';
 import { moodOf, type Guest } from '../domain/guests/guest';
-import { backSpot, blockedCells, checkPlacement, entranceCell, footprintSize, furnitureAt, nextFacing, reservedCells } from '../domain/grid';
+import { backSpot, blockedCells, checkPlacement, footprintSize, furnitureAt, nextFacing } from '../domain/grid';
 import type { ClubState } from '../domain/types';
-import { drawAvatar } from '../render/avatarArt';
+import type { IsoGfx } from '../render/canvasGraphics';
 import { drawFurniture, drawTileDiamond } from '../render/furnitureArt';
 import { DEFAULT_ISO, depthFor, gridToScreen, screenToGrid, type IsoConfig } from '../render/isoProjection';
-import { PhaserPainter, shade } from '../render/painter';
 import { pickFurniture } from '../render/picking';
+import { WALL_H, drawRoom, roomBounds } from '../render/roomArt';
+import { LIVE_STYLES, SpriteCache, type Sprite } from '../render/spriteCache';
 import type { Interaction } from '../ui/interaction';
 import { staffAppearance } from '../ui/staffLook';
 
-const WALL_H = 96;
 /** Pixel height of a seat's top, where a sitting guest's hips go. */
 function seatLiftFor(def: { art: { style: string; height: number } }): number {
   switch (def.art.style) {
@@ -45,15 +44,28 @@ export interface SceneCallbacks {
 
 export class ClubScene extends Phaser.Scene {
   private cfg: IsoConfig = DEFAULT_ISO;
-  private floor!: Phaser.GameObjects.Graphics;
+  private sprites!: SpriteCache;
+  private maxTexture = 4096;
+  private lastZoom = 0;
+  private zoomedAt = 0;
+  private floor!: Phaser.GameObjects.Image;
+  private roomOwner = '';
   private overlay!: Phaser.GameObjects.Graphics;
   private partyGfx!: Phaser.GameObjects.Graphics;
-  private furnGfx = new Map<string, Phaser.GameObjects.Graphics>();
-  private guestGfx = new Map<string, Phaser.GameObjects.Graphics>();
+  private furnImg = new Map<string, Phaser.GameObjects.Image>();
+  /** The few animated items (fish, water, clock hands, swinging lights) are still drawn live. */
+  private liveGfx = new Map<string, Phaser.GameObjects.Graphics>();
+  private selectGfx!: Phaser.GameObjects.Graphics;
+  private guestImg = new Map<string, Phaser.GameObjects.Image>();
+  private bubbleImg = new Map<string, Phaser.GameObjects.Image>();
+  /** Rings under a selected guest, a troublemaker or a VIP. */
+  private ringGfx = new Map<string, Phaser.GameObjects.Graphics>();
   private debugText = new Map<string, Phaser.GameObjects.Text>();
-  private djAvatar!: Phaser.GameObjects.Graphics;
-  private staffGfx = new Map<string, Phaser.GameObjects.Graphics>();
-  private roomKey = '';
+  private djAvatar!: Phaser.GameObjects.Image;
+  private djOwner = '';
+  private djRing!: Phaser.GameObjects.Graphics;
+  private staffImg = new Map<string, Phaser.GameObjects.Image>();
+  private pinch: { dist: number; zoom: number } | null = null;
   private hover: { col: number; row: number } | null = null;
   private downAt: { x: number; y: number; sx: number; sy: number } | null = null;
   private dragging = false;
@@ -69,19 +81,26 @@ export class ClubScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor('#07081a');
-    this.floor = this.add.graphics().setDepth(DEPTH_FLOOR);
+    const gl = (this.renderer as Phaser.Renderer.WebGL.WebGLRenderer).gl as WebGLRenderingContext | undefined;
+    if (gl) this.maxTexture = Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number);
+    this.sprites = new SpriteCache(this.textures, this.cfg, 1.5);
+    this.floor = this.newImage();
+    this.selectGfx = this.add.graphics();
     this.overlay = this.add.graphics().setDepth(DEPTH_UI - 10);
     // Party lights sit above the floor tiles but under furniture and people.
     this.partyGfx = this.add.graphics().setDepth(-1000).setBlendMode(Phaser.BlendModes.ADD);
-    this.djAvatar = this.add.graphics();
-    this.redrawRoom(true);
+    this.djAvatar = this.newImage();
+    this.djRing = this.add.graphics();
     this.centerCamera();
 
+    this.input.addPointer(1); // a second finger, for pinch zoom
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (this.startPinch()) return;
       this.downAt = { x: p.x, y: p.y, sx: this.cameras.main.scrollX, sy: this.cameras.main.scrollY };
       this.dragging = false;
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (this.pinch) return this.movePinch();
       const w = p.positionToCamera(this.cameras.main) as Phaser.Math.Vector2;
       this.hover = screenToGrid(w.x, w.y, this.cfg);
       if (this.downAt && p.isDown) {
@@ -95,6 +114,11 @@ export class ClubScene extends Phaser.Scene {
       }
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (this.pinch) {
+        // the last finger to lift ends the pinch; neither counts as a tap
+        if (!this.input.pointer1.isDown && !this.input.pointer2.isDown) this.pinch = null;
+        return;
+      }
       const wasDrag = this.dragging;
       this.downAt = null;
       this.dragging = false;
@@ -106,13 +130,10 @@ export class ClubScene extends Phaser.Scene {
       const w = p.positionToCamera(this.cameras.main) as Phaser.Math.Vector2;
       this.handleClick(w.x, w.y);
     });
-    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
-      const cam = this.cameras.main;
-      cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.9 : 1.1), 0.5, 2));
-    });
+    this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => this.zoomAt(this.cameras.main.zoom * (dy > 0 ? 0.9 : 1.1), p.x, p.y));
     this.interaction.zoomBy = (f: number) => {
       const cam = this.cameras.main;
-      cam.setZoom(Phaser.Math.Clamp(cam.zoom * f, 0.4, 2));
+      this.zoomAt(cam.zoom * f, cam.width / 2, cam.height / 2);
     };
     this.input.mouse?.disableContextMenu();
     this.input.keyboard?.on('keydown-ESC', () => this.cancelMode());
@@ -121,6 +142,32 @@ export class ClubScene extends Phaser.Scene {
 
     this.unsub.push(this.game_.on((e: GameEvent) => this.onGameEvent(e)));
     this.events.once('shutdown', () => this.unsub.forEach((u) => u()));
+  }
+
+  /** Zoom while keeping the spot under (sx, sy) still. */
+  private zoomAt(zoom: number, sx: number, sy: number): void {
+    const cam = this.cameras.main;
+    const before = cam.zoom;
+    const next = Phaser.Math.Clamp(zoom, 0.4, 2);
+    cam.setZoom(next);
+    const k = 1 / before - 1 / next;
+    cam.setScroll(cam.scrollX + (sx - cam.width / 2) * k, cam.scrollY + (sy - cam.height / 2) * k);
+  }
+
+  private startPinch(): boolean {
+    const { pointer1: a, pointer2: b } = this.input;
+    if (!a.isDown || !b.isDown) return false;
+    this.pinch = { dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), zoom: this.cameras.main.zoom };
+    this.downAt = null;
+    this.dragging = false;
+    this.hover = null;
+    return true;
+  }
+
+  private movePinch(): void {
+    const { pointer1: a, pointer2: b } = this.input;
+    if (!this.pinch || !a.isDown || !b.isDown) return;
+    this.zoomAt((this.pinch.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / this.pinch.dist, (a.x + b.x) / 2, (a.y + b.y) / 2);
   }
 
   /** Fit the whole room between the HUD and the dock, never zooming in past 1:1. */
@@ -211,7 +258,6 @@ export class ClubScene extends Phaser.Scene {
     if (e.type === 'cover') this.floatText(e.x, e.y, `$${e.paid}`, '#e0102a');
     if (e.type === 'bounced') this.floatText(e.x, e.y, 'BOUNCED!', '#ff8a00');
     if (e.type === 'levelUp') {
-      this.redrawRoom(true);
       this.centerCamera();
     }
   }
@@ -225,242 +271,66 @@ export class ClubScene extends Phaser.Scene {
     this.tweens.add({ targets: t, y: t.y - 34, alpha: 0, duration: 1300, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
   }
 
+  /** The room picture, redrawn only when its size, location or sharpness changes. */
+  private drawRoom(): void {
+    const { room, location } = this.game_.state;
+    const b = roomBounds(room, this.cfg);
+    const res = Math.min(this.sprites.res, this.maxTexture / Math.max(b.w, b.h));
+    const owner = `room:${room.cols}x${room.rows}@${location}`;
+    const sprite = this.sprites.still(owner, 'room', b.w, b.h, b.ax, b.ay, (g) => drawRoom(g, room, location, this.cfg), res);
+    this.show(this.floor, sprite, 0, 0, DEPTH_FLOOR);
+    if (owner !== this.roomOwner) {
+      this.sprites.release(this.roomOwner);
+      this.roomOwner = owner;
+    }
+  }
+
+  /** Point an image at a cached picture, touching only what changed. */
+  private show(img: Phaser.GameObjects.Image, s: Sprite, x: number, y: number, depth: number): void {
+    if (img.texture.key !== s.key) {
+      img.setTexture(s.key).setOrigin(s.originX, s.originY).setScale(1 / s.res);
+    }
+    img.setPosition(x, y);
+    if (img.depth !== depth) img.setDepth(depth);
+    if (!img.visible) img.setVisible(true);
+  }
+
+  private newImage(): Phaser.GameObjects.Image {
+    return this.add.image(0, 0, '__DEFAULT');
+  }
+
   /**
-   * Floor, walls, door and the street outside. Redrawn only when the room size
-   * changes. Style follows the reference screenshots (light-grey brick walls with
-   * a pale top cap, charcoal floor, dark street tiles outside) - original drawing.
+   * Re-bake at a new sharpness once a zoom has settled. Returns the old cache,
+   * which must stay alive until every image points at the new pictures.
    */
-  private redrawRoom(force = false): void {
-    const { cols, rows } = this.game_.state.room;
-    const key = `${cols}x${rows}@${this.game_.state.location}`;
-    if (!force && key === this.roomKey) return;
-    this.roomKey = key;
-    const g = this.floor;
-    const cfg = this.cfg;
-    const theme = (getLocation(this.game_.state.location) ?? getLocation(STARTER_LOCATION)!).theme;
-    g.clear();
-
-    // Street outside the club: a pale kerb ring, asphalt with yellow lane dashes, lamps
-    const pad = 8;
-    for (let c = -pad; c < cols + pad; c++) {
-      for (let r = -pad; r < rows + pad; r++) {
-        if (c >= 0 && r >= 0 && c < cols && r < rows) continue;
-        // ring distance from the room (1 = the kerb right against the walls)
-        const d = Math.max(c < 0 ? -c : c >= cols ? c - cols + 1 : 0, r < 0 ? -r : r >= rows ? r - rows + 1 : 0);
-        const odd = (c + r) % 2 === 0;
-        if (d === 1) drawTileDiamond(g, c, r, 1, 1, cfg, odd ? theme.kerb[0] : theme.kerb[1], 1, 0x5a5b6a, 0.7);
-        else drawTileDiamond(g, c, r, 1, 1, cfg, odd ? theme.asphalt[0] : theme.asphalt[1], 1, 0x262733, 0.5);
-        const sideC = c < 0 || c >= cols;
-        const sideR = r < 0 || r >= rows;
-        if (d === 4 && sideC !== sideR && (sideC ? r : c) % 2 === 0) {
-          // yellow lane dash along the road, parallel to the room edge (straight stretches only)
-          const alongRow = sideC;
-          const a0 = alongRow ? gridToScreen(c + 0.5, r + 0.2, cfg) : gridToScreen(c + 0.2, r + 0.5, cfg);
-          const a1 = alongRow ? gridToScreen(c + 0.5, r + 0.8, cfg) : gridToScreen(c + 0.8, r + 0.5, cfg);
-          g.lineStyle(3, theme.lane, 0.8);
-          g.lineBetween(a0.x, a0.y, a1.x, a1.y);
-        }
-      }
+  private refreshSharpness(now: number): SpriteCache | null {
+    const zoom = this.cameras.main.zoom;
+    if (zoom !== this.lastZoom) {
+      this.lastZoom = zoom;
+      this.zoomedAt = now;
     }
-    // Street lamps on the front kerbs (the back kerbs are hidden behind the walls)
-    const lamps: [number, number][] = [[3, rows + 0.5], [cols - 3, rows + 0.5], [cols + 0.5, 3], [cols + 0.5, rows - 3]];
-    for (const [lc, lr] of lamps) {
-      const lp = gridToScreen(lc, lr, cfg);
-      g.fillStyle(0xffd98a, 0.22);
-      g.fillCircle(lp.x, lp.y - 44, 26);
-      g.fillStyle(0xffd98a, 0.18);
-      g.fillEllipse(lp.x, lp.y, 70, 30);
-      g.lineStyle(4, 0x7a7b92, 1);
-      g.lineBetween(lp.x, lp.y, lp.x, lp.y - 40);
-      g.fillStyle(0xffe9b0, 1);
-      g.fillCircle(lp.x, lp.y - 44, 4);
-    }
-
-    // Room floor: charcoal tiles under a soft spotlight
-    const mid = { c: cols / 2, r: rows / 2 };
-    const maxD = Math.hypot(cols, rows) / 2;
-    for (let c = 0; c < cols; c++) {
-      for (let r = 0; r < rows; r++) {
-        const d = Math.hypot(c + 0.5 - mid.c, r + 0.5 - mid.r) / maxD;
-        const k = 1.55 - d * 0.75;
-        const alt = theme.floorPattern === 'planks' ? (r % 2 === 1) : (c + r) % 2 === 1;
-        const base = theme.floorAlt !== undefined && alt ? theme.floorAlt : theme.floor;
-        drawTileDiamond(g, c, r, 1, 1, cfg, shade(base, k), 1, shade(0x2c2d33, k), 0.9);
-      }
-    }
-
-    // Back walls: deep purple panels with lit bottle alcoves, under a pale cap
-    const o = gridToScreen(0, 0, cfg);
-    const right = gridToScreen(cols, 0, cfg);
-    const left = gridToScreen(0, rows, cfg);
-    const wallTop = (p: { x: number; y: number }) => ({ x: p.x, y: p.y - WALL_H });
-    g.fillStyle(theme.wallRight, 1);
-    g.fillPoints([o, right, wallTop(right), wallTop(o)], true);
-    g.fillStyle(theme.wallLeft, 1);
-    g.fillPoints([o, left, wallTop(left), wallTop(o)], true);
-    // soft vertical panel seams
-    for (let c = 1; c < cols; c += 1) {
-      const p = gridToScreen(c, 0, cfg);
-      g.lineStyle(1, 0x2a1626, 0.6);
-      g.lineBetween(p.x, p.y, p.x, p.y - WALL_H);
-    }
-    for (let r = 1; r < rows; r += 1) {
-      const p = gridToScreen(0, r, cfg);
-      g.lineStyle(1, 0x211a38, 0.6);
-      g.lineBetween(p.x, p.y, p.x, p.y - WALL_H);
-    }
-    // Striped wallpaper (Main Street): alternating vertical bands, no alcoves
-    if (theme.wallStripe !== undefined) {
-      const band = (at: (u: number) => { x: number; y: number }, n: number, colour: number) => {
-        for (let i = 0; i < n; i += 2) {
-          const a = at(i + 0.25);
-          const b = at(Math.min(n, i + 1.25));
-          g.fillStyle(colour, 1);
-          g.fillPoints([a, b, { x: b.x, y: b.y - WALL_H }, { x: a.x, y: a.y - WALL_H }], true);
-        }
-      };
-      band((u) => gridToScreen(u, 0, cfg), cols, theme.wallStripe);
-      band((u) => gridToScreen(0, u, cfg), rows, shade(theme.wallStripe, 0.85));
-      // a lit rail with warm bulbs along the top of both walls
-      for (let c = 0; c < cols * 2; c++) {
-        const p = gridToScreen(c / 2 + 0.25, 0, cfg);
-        g.fillStyle(0xffe7a3, 0.95);
-        g.fillCircle(p.x, p.y - WALL_H + 10, 1.8);
-      }
-      for (let r = 0; r < rows * 2; r++) {
-        const p = gridToScreen(0, r / 2 + 0.25, cfg);
-        g.fillStyle(0xffe7a3, 0.95);
-        g.fillCircle(p.x, p.y - WALL_H + 10, 1.8);
-      }
-    }
-    // Wood panelling (Nashville): narrow boards, gold records and a warm string-light rail
-    if (theme.wallBoards !== undefined) {
-      const boards = (at: (u: number) => { x: number; y: number }, n: number, colour: number) => {
-        for (let i = 0; i < n * 2; i += 2) {
-          const a = at(i / 2 + 0.25);
-          const b = at(i / 2 + 0.5);
-          g.fillStyle(colour, 1);
-          g.fillPoints([a, b, { x: b.x, y: b.y - WALL_H }, { x: a.x, y: a.y - WALL_H }], true);
-        }
-      };
-      boards((u) => gridToScreen(u, 0, cfg), cols, theme.wallBoards);
-      boards((u) => gridToScreen(0, u, cfg), rows, shade(theme.wallBoards, 0.85));
-      const record = (p: { x: number; y: number }) => {
-        g.fillStyle(0x2a1a10, 1);
-        g.fillEllipse(p.x, p.y, 13, 15);
-        g.fillStyle(0xffc93c, 1);
-        g.fillEllipse(p.x, p.y, 11, 13);
-        g.fillStyle(0x2a1a10, 1);
-        g.fillEllipse(p.x, p.y, 4, 5);
-      };
-      for (let c = 2; c < cols; c += 3) {
-        if (c === entranceCell(this.game_.state.room).col) continue;
-        const p = gridToScreen(c + 0.5, 0, cfg);
-        record({ x: p.x, y: p.y - WALL_H * 0.55 });
-      }
-      for (let r = 2; r < rows; r += 3) {
-        const p = gridToScreen(0, r + 0.5, cfg);
-        record({ x: p.x, y: p.y - WALL_H * 0.55 });
-      }
-      for (let c = 0; c < cols * 2; c++) {
-        const p = gridToScreen(c / 2 + 0.25, 0, cfg);
-        g.fillStyle(0xffd98a, 0.95);
-        g.fillCircle(p.x, p.y - WALL_H + 10 + Math.sin(c * 0.9) * 2, 1.8);
-      }
-      for (let r = 0; r < rows * 2; r++) {
-        const p = gridToScreen(0, r / 2 + 0.25, cfg);
-        g.fillStyle(0xffd98a, 0.95);
-        g.fillCircle(p.x, p.y - WALL_H + 10 + Math.sin(r * 0.9) * 2, 1.8);
-      }
-    }
-    // bottle alcoves: lit niches with two shelves of bottles, three tiles apart
-    const doorCol = entranceCell(this.game_.state.room).col;
-    const alcove = (at: (u: number) => { x: number; y: number }, u0: number, u1: number, seed: number) => {
-      const lo = 16;
-      const hi = WALL_H - 18;
-      const P = (u: number, z: number) => {
-        const q = at(u);
-        return { x: q.x, y: q.y - z };
-      };
-      g.fillStyle(0xffcf8a, 0.95);
-      g.fillPoints([P(u0, lo), P(u1, lo), P(u1, hi), P(u0, hi)], true);
-      g.fillStyle(0xa45a2a, 0.55);
-      g.fillPoints([P(u0, lo), P(u1, lo), P(u1, lo + (hi - lo) * 0.45), P(u0, lo + (hi - lo) * 0.45)], true);
-      g.lineStyle(1.5, 0x160f22, 0.9);
-      g.strokePoints([P(u0, lo), P(u1, lo), P(u1, hi), P(u0, hi)], true);
-      for (const z0 of [lo + 3, lo + (hi - lo) * 0.5 + 3]) {
-        g.lineStyle(2, 0x160f22, 0.8);
-        const a = P(u0, z0);
-        const b = P(u1, z0);
-        g.lineBetween(a.x, a.y, b.x, b.y);
-        const n = Math.floor((u1 - u0) * 5);
-        for (let i = 0; i < n; i++) {
-          const u = u0 + 0.16 + (i * (u1 - u0 - 0.3)) / Math.max(1, n - 1);
-          const base = P(u, z0);
-          const tint = [0x2b6e3c, 0x9b3a1c, 0x3a5fa8, 0xd8a02a, 0x8a2f6a][(seed + i * 3) % 5];
-          g.fillStyle(tint, 0.95);
-          g.fillRect(base.x - 1.6, base.y - 11, 3.2, 11);
-          g.fillRect(base.x - 0.8, base.y - 15, 1.6, 4);
-        }
-      }
-    };
-    for (let c = 1; theme.wallStripe === undefined && theme.wallBoards === undefined && c + 2 <= cols - 0; c += 3) {
-      if (c <= doorCol + 1 && c + 2 >= doorCol) continue;
-      alcove((u) => gridToScreen(u, 0, cfg), c + 0.15, c + 2.85, c);
-    }
-    for (let r = 1; theme.wallStripe === undefined && theme.wallBoards === undefined && r + 2 <= rows; r += 3) alcove((u) => gridToScreen(0, u, cfg), r + 0.15, r + 2.85, r + 7);
-    // skirting shadow
-    g.fillStyle(0x000000, 0.25);
-    g.fillPoints([o, right, { x: right.x, y: right.y - 6 }, { x: o.x, y: o.y - 6 }], true);
-    g.fillPoints([o, left, { x: left.x, y: left.y - 6 }, { x: o.x, y: o.y - 6 }], true);
-    // pale wall cap
-    const capT = 7;
-    const capPts = (a: { x: number; y: number }, b: { x: number; y: number }, dx: number, dy: number) => [
-      wallTop(a),
-      wallTop(b),
-      { x: b.x + dx, y: b.y - WALL_H + dy },
-      { x: a.x + dx, y: a.y - WALL_H + dy },
-    ];
-    g.fillStyle(0xe4e6ea, 1);
-    g.fillPoints(capPts(o, right, -capT, -capT / 2), true);
-    g.fillStyle(0xd0d2d8, 1);
-    g.fillPoints(capPts(o, left, capT, -capT / 2), true);
-    g.lineStyle(1.5, 0x101014, 0.9);
-    g.strokePoints([wallTop(left), wallTop(o), wallTop(right)], false);
-    g.strokePoints([left, o, right], false);
-    g.lineBetween(right.x, right.y, right.x, right.y - WALL_H);
-    g.lineBetween(left.x, left.y, left.x, left.y - WALL_H);
-
-    // Door in the back wall at the entrance column
-    const e = entranceCell(this.game_.state.room);
-    const d0 = gridToScreen(e.col + 0.12, 0, cfg);
-    const d1 = gridToScreen(e.col + 0.88, 0, cfg);
-    const doorH = 58;
-    g.fillStyle(0x3a3c44, 1);
-    g.fillPoints([d0, d1, { x: d1.x, y: d1.y - doorH - 4 }, { x: d0.x, y: d0.y - doorH - 4 }], true);
-    g.fillStyle(0x15161b, 1);
-    const i0 = gridToScreen(e.col + 0.2, 0, cfg);
-    const i1 = gridToScreen(e.col + 0.8, 0, cfg);
-    g.fillPoints([i0, i1, { x: i1.x, y: i1.y - doorH }, { x: i0.x, y: i0.y - doorH }], true);
-    g.fillStyle(0x3ddc84, 0.9);
-    g.fillCircle((d0.x + d1.x) / 2, (d0.y + d1.y) / 2 - doorH - 10, 3);
-    // entrance mat
-    for (const c of reservedCells(this.game_.state.room)) drawTileDiamond(g, c.col, c.row, 1, 1, cfg, 0x8a1020, 0.85, 0xc9a227, 0.7);
+    const res = zoom <= 0.7 ? 1 : zoom <= 1.05 ? 1.5 : 2;
+    if (res === this.sprites.res || now - this.zoomedAt < 250) return null;
+    const old = this.sprites;
+    this.sprites = new SpriteCache(this.textures, this.cfg, res);
+    return old;
   }
 
   override update(): void {
     const now = Date.now();
     this.game_.tick(now);
     const state = this.game_.state;
-    this.redrawRoom();
+    const stale = this.refreshSharpness(now);
+    this.drawRoom();
     const pulse = (Math.sin(now / 260) + 1) / 2;
     const playing = isPlaying(state, now);
-    this.drawFurniture(state, playing ? pulse : 0.15);
+    this.drawFurniture(state, playing ? pulse : 0.15, now);
     this.drawGuests(now, playing);
     this.drawDj(state, now, playing);
     this.drawStaff(state, now);
     this.drawPartyLights(state, now);
     this.drawOverlay(state);
+    stale?.clear();
   }
 
   /** Sweeping coloured spotlights while a party runs (original effect). */
@@ -487,144 +357,110 @@ export class ClubScene extends Phaser.Scene {
     });
   }
 
-  private drawFurniture(state: ClubState, pulse: number): void {
+  private drawFurniture(state: ClubState, pulse: number, now: number): void {
     const seen = new Set<string>();
     const selected = this.interaction.selection?.kind === 'furniture' ? this.interaction.selection.id : null;
     const moving = this.interaction.mode.kind === 'move' ? this.interaction.mode.furnitureId : null;
+    this.selectGfx.clear();
     for (const f of state.furniture) {
       const def = getFurnitureDef(f.catalogId);
       if (!def) continue;
       seen.add(f.id);
-      let g = this.furnGfx.get(f.id);
-      if (!g) {
-        g = this.add.graphics();
-        this.furnGfx.set(f.id, g);
-      }
       const { w, h } = footprintSize(f.catalogId, f.facing);
-      g.clear();
       const flat = def.kind === 'dancefloor';
-      g.setDepth(flat ? DEPTH_FLAT + depthFor(f.col, f.row, w, h) : (depthFor(f.col, f.row, w, h) - 1) * 100);
-      // Each dance tile pulses slightly out of phase for a lit-floor look.
-      const p = flat ? (Math.sin(Date.now() / 300 + (f.col * 1.7 + f.row * 2.3)) + 1) / 2 * pulse + 0.1 : pulse;
-      drawFurniture(g, def, f.col, f.row, w, h, this.cfg, { pulse: p, alpha: f.id === moving ? 0.35 : 1, facing: f.facing });
-      if (f.id === selected) drawTileDiamond(g, f.col, f.row, w, h, this.cfg, null, 0, 0xffffff, 0.9);
-    }
-    for (const [id, g] of this.furnGfx) {
-      if (!seen.has(id)) {
-        g.destroy();
-        this.furnGfx.delete(id);
+      const depth = flat ? DEPTH_FLAT + depthFor(f.col, f.row, w, h) : (depthFor(f.col, f.row, w, h) - 1) * 100;
+      const alpha = f.id === moving ? 0.35 : 1;
+      if (LIVE_STYLES.has(def.art.style)) {
+        let g = this.liveGfx.get(f.id);
+        if (!g) this.liveGfx.set(f.id, (g = this.add.graphics()));
+        g.clear().setDepth(depth);
+        drawFurniture(g, def, f.col, f.row, w, h, this.cfg, { pulse, alpha, facing: f.facing });
+      } else {
+        let img = this.furnImg.get(f.id);
+        if (!img) this.furnImg.set(f.id, (img = this.newImage()));
+        // Each dance tile pulses slightly out of phase for a lit-floor look.
+        const p = flat ? ((Math.sin(now / 300 + (f.col * 1.7 + f.row * 2.3)) + 1) / 2) * pulse + 0.1 : pulse;
+        const at = gridToScreen(f.col, f.row, this.cfg);
+        this.show(img, this.sprites.furniture(def, w, h, f.facing, Math.min(1, p)), at.x, at.y, depth);
+        img.setAlpha(alpha);
+      }
+      if (f.id === selected) {
+        this.selectGfx.setDepth(depth + 0.5);
+        drawTileDiamond(this.selectGfx, f.col, f.row, w, h, this.cfg, null, 0, 0xffffff, 0.9);
       }
     }
+    prune(this.furnImg, seen);
+    prune(this.liveGfx, seen);
   }
 
   private drawGuests(now: number, playing: boolean): void {
     const seen = new Set<string>();
+    const rings = new Set<string>();
+    const bubbles = new Set<string>();
     const selected = this.interaction.selection?.kind === 'guest' ? this.interaction.selection.id : null;
     for (const guest of this.game_.sim.guests) {
       seen.add(guest.id);
-      let g = this.guestGfx.get(guest.id);
-      if (!g) {
-        g = this.add.graphics();
-        this.guestGfx.set(guest.id, g);
-      }
-      g.clear();
+      let img = this.guestImg.get(guest.id);
+      if (!img) this.guestImg.set(guest.id, (img = this.newImage()));
       // Seated guests draw just in front of their seat, or just behind it when
       // the backrest faces the viewer (facing 2/3) so the back hides them.
       const seat = guest.sitting && guest.seatId ? this.game_.state.furniture.find((f) => f.id === guest.seatId) : undefined;
       const seatDef = seat ? getFurnitureDef(seat.catalogId) : undefined;
+      let depth = (guest.x + guest.y) * 100 + 50;
       if (seat && seatDef) {
         const fp = footprintSize(seat.catalogId, seat.facing);
         const base = (depthFor(seat.col, seat.row, fp.w, fp.h) - 1) * 100;
-        g.setDepth(seat.facing >= 2 ? base - 2 : base + 2);
-      } else g.setDepth((guest.x + guest.y) * 100 + 50);
+        depth = seat.facing >= 2 ? base - 2 : base + 2;
+      }
       const p = gridToScreen(guest.x, guest.y, this.cfg);
-      const phase = ((now + guest.seed % 1000) / 900) % 1;
       const dancing = guest.state === 'DANCING' && playing;
-      const walking = guest.path.length > 0;
-      const painter = new PhaserPainter(g);
-      if (guest.guestClass === 'Celebrity') {
-        // gold star halo + sparkle for the VIP
-        g.lineStyle(3, 0xffd23f, 0.9);
-        g.strokeEllipse(p.x, p.y, 38, 15);
-        const tw = (now / 300) % (Math.PI * 2);
-        g.fillStyle(0xffd23f, 1);
-        g.fillPoints(starPoints(p.x, p.y - 82, 9, 4), true);
-        g.fillStyle(0xffffff, 0.8 + 0.2 * Math.sin(tw));
-        g.fillCircle(p.x + 14 * Math.cos(tw), p.y - 60 + 6 * Math.sin(tw), 2);
+      if (guest.guestClass === 'Celebrity' || guest.state === 'TROUBLEMAKER' || guest.id === selected) {
+        rings.add(guest.id);
+        let g = this.ringGfx.get(guest.id);
+        if (!g) this.ringGfx.set(guest.id, (g = this.add.graphics()));
+        g.clear().setDepth(depth - 0.2);
+        this.drawRings(g, guest, p, now, guest.id === selected);
       }
-      if (guest.state === 'TROUBLEMAKER') {
-        g.lineStyle(2.5, 0xe0102a, 0.5 + 0.4 * Math.abs(Math.sin(now / 180)));
-        g.strokeEllipse(p.x, p.y, 34, 14);
-      }
-      if (guest.id === selected) {
-        g.lineStyle(3, 0x2a7bff, 0.95);
-        g.strokeEllipse(p.x, p.y - 40, 32, 32);
-      }
-      drawAvatar(painter, guest.appearance, p.x, p.y, 0.72, {
-        phase,
+      const sprite = this.sprites.avatar(guest.id, guest.appearance, 0.72, {
+        phase: ((now + (guest.seed % 1000)) / 900) % 1,
         dancing,
-        walking,
+        walking: guest.path.length > 0,
         arms: guest.state === 'DRINKING' ? 'drink' : dancing && guest.seed % 3 === 0 ? 'up' : 'down',
         sitting: guest.sitting,
         seatLift: seatDef ? seatLiftFor(seatDef) : 0,
       });
-      this.drawBubble(g, guest, p.x + 13, p.y - 74, playing);
-    }
-    for (const [id, g] of this.guestGfx) {
-      if (!seen.has(id)) {
-        g.destroy();
-        this.guestGfx.delete(id);
+      this.show(img, sprite, p.x, p.y, depth);
+      const icon = bubbleFor(guest, playing);
+      if (icon) {
+        bubbles.add(guest.id);
+        let b = this.bubbleImg.get(guest.id);
+        if (!b) this.bubbleImg.set(guest.id, (b = this.newImage()));
+        this.show(b, this.sprites.still('bubbles', icon, 26, 30, 13, 13, (g) => drawBubble(g, icon)), p.x + 13, p.y - 74, depth + 0.1);
       }
     }
+    prune(this.guestImg, seen, (id) => this.sprites.release(id));
+    prune(this.ringGfx, rings);
+    prune(this.bubbleImg, bubbles);
   }
 
-  /**
-   * White speech bubble with a small icon (chat lines, drink, frown, exit arrow),
-   * modelled on the bubbles in the reference screenshots.
-   */
-  private drawBubble(g: Phaser.GameObjects.Graphics, guest: Guest, x: number, y: number, playing: boolean): void {
-    const mood = moodOf(guest.happiness, tuning.happyThreshold, tuning.unhappyThreshold);
-    let icon: 'chat' | 'drink' | 'frown' | 'exit' | 'anger' | null = null;
-    if (guest.state === 'TROUBLEMAKER') icon = 'anger';
-    else if (guest.state === 'LEAVING') icon = 'exit';
-    else if (guest.state === 'QUEUING_FOR_BAR' || guest.state === 'THIRSTY') icon = 'drink';
-    else if (mood === 'unhappy') icon = 'frown';
-    else if (guest.state === 'SITTING_OR_SOCIALIZING' || (!playing && guest.state === 'DANCING')) icon = (guest.seed % 2 === 0 ? 'chat' : null);
-    if (!icon) return;
-    g.fillStyle(0xffffff, 0.97);
-    g.lineStyle(1.5, 0x15121c, 0.9);
-    g.fillCircle(x, y, 9);
-    g.strokeCircle(x, y, 9);
-    g.fillTriangle(x - 5, y + 6, x + 1, y + 7, x - 7, y + 13);
-    switch (icon) {
-      case 'chat':
-        g.fillStyle(0x3a3c44, 1);
-        for (const dy of [-3.5, 0, 3.5]) g.fillRect(x - 5, y + dy - 0.9, 10, 1.8);
-        break;
-      case 'drink':
-        g.fillStyle(0x1fb6ff, 1);
-        g.fillTriangle(x - 5, y - 4, x + 5, y - 4, x, y + 2);
-        g.fillRect(x - 0.7, y + 1, 1.4, 4);
-        g.fillRect(x - 3, y + 4.5, 6, 1.2);
-        break;
-      case 'frown':
-        g.fillStyle(0xe0102a, 1);
-        g.fillCircle(x, y, 6);
-        g.fillStyle(0xffffff, 1);
-        g.fillCircle(x - 2.2, y - 1.5, 1.1);
-        g.fillCircle(x + 2.2, y - 1.5, 1.1);
-        g.fillRect(x - 2.5, y + 2.2, 5, 1.2);
-        break;
-      case 'exit':
-        g.fillStyle(0xe0102a, 1);
-        g.fillRect(x - 4, y - 4, 6, 8);
-        g.fillTriangle(x + 1, y - 4, x + 6, y, x + 1, y + 4);
-        break;
-      case 'anger':
-        g.fillStyle(0xe0102a, 1);
-        g.fillRect(x - 1.4, y - 6, 2.8, 7.5);
-        g.fillCircle(x, y + 4.2, 1.6);
-        break;
+  private drawRings(g: Phaser.GameObjects.Graphics, guest: Guest, p: { x: number; y: number }, now: number, selected: boolean): void {
+    if (guest.guestClass === 'Celebrity') {
+      // gold star halo + sparkle for the VIP
+      g.lineStyle(3, 0xffd23f, 0.9);
+      g.strokeEllipse(p.x, p.y, 38, 15);
+      const tw = (now / 300) % (Math.PI * 2);
+      g.fillStyle(0xffd23f, 1);
+      g.fillPoints(starPoints(p.x, p.y - 82, 9, 4), true);
+      g.fillStyle(0xffffff, 0.8 + 0.2 * Math.sin(tw));
+      g.fillCircle(p.x + 14 * Math.cos(tw), p.y - 60 + 6 * Math.sin(tw), 2);
+    }
+    if (guest.state === 'TROUBLEMAKER') {
+      g.lineStyle(2.5, 0xe0102a, 0.5 + 0.4 * Math.abs(Math.sin(now / 180)));
+      g.strokeEllipse(p.x, p.y, 34, 14);
+    }
+    if (selected) {
+      g.lineStyle(3, 0x2a7bff, 0.95);
+      g.strokeEllipse(p.x, p.y - 40, 32, 32);
     }
   }
 
@@ -654,33 +490,24 @@ export class ClubScene extends Phaser.Scene {
       }
       if (!at) continue;
       seen.add(s.id);
-      let g = this.staffGfx.get(s.id);
-      if (!g) {
-        g = this.add.graphics();
-        this.staffGfx.set(s.id, g);
-      }
-      g.clear();
-      g.setDepth(at.depth);
+      let img = this.staffImg.get(s.id);
+      if (!img) this.staffImg.set(s.id, (img = this.newImage()));
       const p = gridToScreen(at.x, at.y, this.cfg);
-      drawAvatar(new PhaserPainter(g), staffAppearance(s), p.x, p.y, 0.74, {
-        phase: walking ? (now / 380) % 1 : (now / 1100 + s.id.length) % 1,
+      const sprite = this.sprites.avatar(`staff:${s.id}`, staffAppearance(s), 0.74, {
+        phase: walking ? (now / 380) % 1 : 0,
         dancing: false,
         walking,
         arms: s.role === 'bartender' ? 'drink' : walking ? 'down' : 'crossed',
         outfit: s.role === 'bouncer' ? 'bouncer' : 'bartender',
       });
+      this.show(img, sprite, p.x, p.y, at.depth);
     }
-    for (const [id, g] of this.staffGfx) {
-      if (!seen.has(id)) {
-        g.destroy();
-        this.staffGfx.delete(id);
-      }
-    }
+    prune(this.staffImg, seen, (id) => this.sprites.release(`staff:${id}`));
   }
 
   /** The player avatar stands behind the best DJ booth, in headphones, dancing while a set plays. */
   private drawDj(state: ClubState, now: number, playing: boolean): void {
-    const g = this.djAvatar;
+    const g = this.djRing;
     g.clear();
     // Stand at the best booth (the one that sets the set length); podiums lift the DJ up.
     let booth: (typeof state.furniture)[number] | undefined;
@@ -690,26 +517,37 @@ export class ClubScene extends Phaser.Scene {
       const cur = booth ? (getFurnitureDef(booth.catalogId)?.djSetMs ?? 0) : -1;
       if ((d.djSetMs ?? 0) > cur) booth = f;
     }
-    if (!booth) return;
+    if (!booth) {
+      this.djAvatar.setVisible(false);
+      return;
+    }
     const { w, h } = footprintSize(booth.catalogId, booth.facing);
     const lift = getFurnitureDef(booth.catalogId)?.art.style === 'podium' ? 12 : 0;
     const spot = backSpot(booth.col, booth.row, w, h, booth.facing);
     const base = gridToScreen(spot.x, spot.y, this.cfg);
     const back = { x: base.x, y: base.y - lift };
     const front = booth.facing === 2 || booth.facing === 3;
-    g.setDepth(front ? depthFor(booth.col, booth.row, w, h) * 100 + 10 : (depthFor(booth.col, booth.row, w, h) - 1) * 100 - 1);
+    const depth = front ? depthFor(booth.col, booth.row, w, h) * 100 + 10 : (depthFor(booth.col, booth.row, w, h) - 1) * 100 - 1;
+    g.setDepth(depth - 0.2);
     if (playing) {
       // blue spotlight ring around the DJ, as in the reference screenshots
       g.lineStyle(3, 0x2a7bff, 0.9);
       g.strokeCircle(back.x, back.y - 58, 24);
     }
-    drawAvatar(new PhaserPainter(g), state.appearance, back.x, back.y, 0.76, {
+    const owner = `dj:${JSON.stringify(state.appearance)}`;
+    const sprite = this.sprites.avatar(owner, state.appearance, 0.76, {
       phase: (now / 700) % 1,
       dancing: playing,
       walking: false,
       arms: playing ? 'headphones' : 'down',
       headphones: true,
     });
+    this.show(this.djAvatar, sprite, back.x, back.y, depth);
+    if (owner !== this.djOwner) {
+      // a new look: drop the old one's pictures
+      this.sprites.release(this.djOwner);
+      this.djOwner = owner;
+    }
   }
 
   private drawOverlay(state: ClubState): void {
@@ -807,4 +645,67 @@ function starPoints(cx: number, cy: number, outer: number, inner: number): { x: 
     pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
   }
   return pts;
+}
+
+type BubbleIcon = 'chat' | 'drink' | 'frown' | 'exit' | 'anger';
+
+/** What a guest's speech bubble shows, if anything. */
+function bubbleFor(guest: Guest, playing: boolean): BubbleIcon | null {
+  if (guest.state === 'TROUBLEMAKER') return 'anger';
+  if (guest.state === 'LEAVING') return 'exit';
+  if (guest.state === 'QUEUING_FOR_BAR' || guest.state === 'THIRSTY') return 'drink';
+  if (moodOf(guest.happiness, tuning.happyThreshold, tuning.unhappyThreshold) === 'unhappy') return 'frown';
+  if (guest.state === 'SITTING_OR_SOCIALIZING' || (!playing && guest.state === 'DANCING')) return guest.seed % 2 === 0 ? 'chat' : null;
+  return null;
+}
+
+/** White speech bubble with a small icon, modelled on the reference screenshots. Centred on (0,0). */
+function drawBubble(g: IsoGfx, icon: BubbleIcon): void {
+  const x = 0;
+  const y = 0;
+  g.fillStyle(0xffffff, 0.97);
+  g.lineStyle(1.5, 0x15121c, 0.9);
+  g.fillCircle(x, y, 9);
+  g.strokeCircle(x, y, 9);
+  g.fillTriangle(x - 5, y + 6, x + 1, y + 7, x - 7, y + 13);
+  switch (icon) {
+    case 'chat':
+      g.fillStyle(0x3a3c44, 1);
+      for (const dy of [-3.5, 0, 3.5]) g.fillRect(x - 5, y + dy - 0.9, 10, 1.8);
+      break;
+    case 'drink':
+      g.fillStyle(0x1fb6ff, 1);
+      g.fillTriangle(x - 5, y - 4, x + 5, y - 4, x, y + 2);
+      g.fillRect(x - 0.7, y + 1, 1.4, 4);
+      g.fillRect(x - 3, y + 4.5, 6, 1.2);
+      break;
+    case 'frown':
+      g.fillStyle(0xe0102a, 1);
+      g.fillCircle(x, y, 6);
+      g.fillStyle(0xffffff, 1);
+      g.fillCircle(x - 2.2, y - 1.5, 1.1);
+      g.fillCircle(x + 2.2, y - 1.5, 1.1);
+      g.fillRect(x - 2.5, y + 2.2, 5, 1.2);
+      break;
+    case 'exit':
+      g.fillStyle(0xe0102a, 1);
+      g.fillRect(x - 4, y - 4, 6, 8);
+      g.fillTriangle(x + 1, y - 4, x + 6, y, x + 1, y + 4);
+      break;
+    case 'anger':
+      g.fillStyle(0xe0102a, 1);
+      g.fillRect(x - 1.4, y - 6, 2.8, 7.5);
+      g.fillCircle(x, y + 4.2, 1.6);
+      break;
+  }
+}
+
+/** Destroy display objects whose owner is gone. */
+function prune<T extends Phaser.GameObjects.GameObject>(map: Map<string, T>, keep: Set<string>, gone?: (id: string) => void): void {
+  for (const [id, o] of map) {
+    if (keep.has(id)) continue;
+    o.destroy();
+    map.delete(id);
+    gone?.(id);
+  }
 }

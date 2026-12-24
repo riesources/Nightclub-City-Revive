@@ -2,6 +2,7 @@ import type { IsoGfx } from './canvasGraphics';
 import type { FurnitureDef } from '../data/furnitureCatalog';
 import { gridToScreen, type IsoConfig } from './isoProjection';
 import { shade } from './painter';
+import { crescent } from './crescent';
 import { localFrame } from '../domain/grid';
 
 /**
@@ -685,6 +686,123 @@ export function drawFurniture(g: G, def: FurnitureDef, col: number, row: number,
       g.lineBetween(centre.x, centre.y - H, centre.x, centre.y - H - 26);
       g.fillStyle(0x2a2c33, A);
       g.fillCircle(centre.x, centre.y - H - 27, 2.4);
+      break;
+    }
+    case 'column': {
+      // fluted marble column with a snapped top and a fallen piece at its foot
+      drawPrism(g, col + 0.2, row + 0.2, 0.6, 0.6, 0, 7, top, side, cfg, A);
+      const { x, y } = centre;
+      g.fillStyle(top, A);
+      g.fillPoints([{ x: x - 10, y: y - 7 }, { x: x + 10, y: y - 7 }, { x: x + 9, y: y - H + 9 }, { x: x + 3, y: y - H + 2 }, { x: x - 2, y: y - H + 7 }, { x: x - 9, y: y - H }], true);
+      g.fillStyle(side, 0.7 * A);
+      g.fillPoints([{ x: x + 4, y: y - 7 }, { x: x + 10, y: y - 7 }, { x: x + 9, y: y - H + 9 }, { x: x + 4, y: y - H + 3 }], true);
+      g.lineStyle(1, shade(side, 0.8), 0.7 * A);
+      for (const dx of [-6, -2, 2, 6]) g.lineBetween(x + dx, y - 8, x + dx * 0.95, y - H + 10);
+      g.lineStyle(1.2, OUT, 0.7 * A);
+      g.strokePoints([{ x: x - 10, y: y - 7 }, { x: x - 9, y: y - H }, { x: x - 2, y: y - H + 7 }, { x: x + 3, y: y - H + 2 }, { x: x + 9, y: y - H + 9 }, { x: x + 10, y: y - 7 }], false);
+      // ivy
+      g.fillStyle(0x3f8a5a, A);
+      for (let k = 0; k < 7; k++) g.fillEllipse(x - 8 + Math.sin(k * 1.4) * 4 + k * 1.4, y - 12 - k * 5, 5, 3.6);
+      g.fillStyle(shade(side, 1.15), A);
+      g.fillEllipse(x + 15, y + 2, 11, 7);
+      break;
+    }
+    case 'brazier': {
+      // iron tripod bowl with a violet flame
+      const { x, y } = centre;
+      const glow = def.art.glow ?? top;
+      g.fillStyle(0x000000, 0.25 * A);
+      g.fillEllipse(x, y, 26, 11);
+      g.lineStyle(2.6, side, A);
+      for (const dx of [-9, 0, 9]) g.lineBetween(x + dx, y + (dx ? -1 : 3), x + dx * 0.3, y - 22);
+      g.fillStyle(glow, (0.1 + 0.14 * pulse) * A);
+      g.fillCircle(x, y - 36, 24);
+      const lean = (pulse - 0.5) * 5;
+      const flame = (wd: number, ht: number, c: number) => {
+        g.fillStyle(c, A);
+        g.fillPoints([{ x: x - wd, y: y - 27 }, { x: x - wd * 0.8, y: y - 27 - ht * 0.45 }, { x: x - wd * 0.2 + lean * 0.4, y: y - 27 - ht * 0.6 }, { x: x + lean, y: y - 27 - ht }, { x: x + wd * 0.9, y: y - 27 - ht * 0.4 }, { x: x + wd, y: y - 27 }], true);
+      };
+      flame(9, 21 + pulse * 5, glow);
+      flame(5.5, 13 + pulse * 4, shade(glow, 1.4));
+      flame(2.6, 7 + pulse * 2, 0xffffff);
+      g.fillStyle(side, A);
+      g.fillPoints([{ x: x - 13, y: y - 28 }, { x: x + 13, y: y - 28 }, { x: x + 7, y: y - 18 }, { x: x - 7, y: y - 18 }], true);
+      g.lineStyle(1.6, shade(side, 2), A);
+      g.lineBetween(x - 13, y - 28, x + 13, y - 28);
+      break;
+    }
+    case 'gargoyle': {
+      // stone gargoyle crouched on a plinth, eyes glowing with the beat
+      drawPrism(g, col + 0.2, row + 0.2, 0.6, 0.6, 0, 16, shade(top, 1.15), side, cfg, A);
+      const { x } = centre;
+      const y = centre.y - 16;
+      g.lineStyle(1.2, OUT, 0.8 * A);
+      for (const d of [-1, 1]) {
+        const wing = [{ x: x + d * 4, y: y - 14 }, { x: x + d * 13, y: y - 36 }, { x: x + d * 20, y: y - 24 }, { x: x + d * 17, y: y - 19 }, { x: x + d * 18, y: y - 11 }, { x: x + d * 12, y: y - 12 }, { x: x + d * 8, y: y - 5 }];
+        g.fillStyle(shade(side, d < 0 ? 1.15 : 0.95), A);
+        g.fillPoints(wing, true);
+        g.strokePoints(wing, true);
+      }
+      g.fillStyle(top, A);
+      g.fillEllipse(x, y - 9, 19, 19);
+      g.fillStyle(shade(top, 0.85), A);
+      g.fillEllipse(x - 7, y - 2, 9, 7);
+      g.fillEllipse(x + 7, y - 2, 9, 7);
+      for (const d of [-1, 1]) {
+        g.fillStyle(side, A);
+        g.fillTriangle(x + d * 3, y - 28, x + d * 8, y - 26, x + d * 9, y - 36);
+      }
+      g.fillStyle(top, A);
+      g.fillEllipse(x, y - 23, 17, 14);
+      g.lineStyle(1, OUT, 0.6 * A);
+      g.strokeEllipse(x, y - 23, 17, 14);
+      g.fillStyle(def.art.glow ?? 0xff4d6d, (0.55 + 0.45 * pulse) * A);
+      g.fillEllipse(x - 3.6, y - 24, 4, 2.8);
+      g.fillEllipse(x + 3.6, y - 24, 4, 2.8);
+      g.fillStyle(0xf4f0ff, A);
+      g.fillTriangle(x - 4, y - 19, x - 2, y - 19, x - 3, y - 15.5);
+      g.fillTriangle(x + 2, y - 19, x + 4, y - 19, x + 3, y - 15.5);
+      break;
+    }
+    case 'moonarch': {
+      // free-standing marble arch with a glowing crescent hung inside
+      const { L, box, pt } = lf;
+      const S = (u: number, z: number) => {
+        const q = pt(u, 0.5);
+        const p = gridToScreen(q.c, q.r, cfg);
+        return { x: p.x, y: p.y - z };
+      };
+      const glow = def.art.glow ?? 0xb85cff;
+      const mid = L / 2;
+      const spring = H - 30;
+      const ring = (r: number, z: number, from = 0) => {
+        const pts: Pt[] = [];
+        for (let k = from; k <= 12 - from; k++) {
+          const a = (k / 12) * Math.PI;
+          pts.push(S(mid + Math.cos(a) * r, spring + Math.sin(a) * z));
+        }
+        return pts;
+      };
+      g.fillStyle(glow, (0.14 + 0.16 * pulse) * A);
+      g.fillPoints([S(mid + 0.62, 0), ...ring(0.62, 20), S(mid - 0.62, 0)], true);
+      for (const u of [0.08, L - 0.38]) {
+        const b = box(u, 0.32, 0.3, 0.36);
+        drawPrism(g, b[0], b[1], b[2], b[3], 0, spring, top, side, cfg, A);
+      }
+      const band = [...ring(0.92, 30), ...ring(0.62, 20).reverse()];
+      g.fillStyle(top, A);
+      g.fillPoints(band, true);
+      g.lineStyle(1.2, OUT, 0.7 * A);
+      g.strokePoints(band, true);
+      g.lineStyle(2, glow, (0.6 + 0.4 * pulse) * A);
+      g.strokePoints(ring(0.62, 20), false);
+      const m = S(mid, spring - 4);
+      g.lineStyle(1, 0xcfc8dc, 0.8 * A);
+      g.lineBetween(m.x, m.y - 9, S(mid, spring + 20).x, S(mid, spring + 20).y);
+      g.fillStyle(0xfff3c4, (0.14 + 0.16 * pulse) * A);
+      g.fillCircle(m.x, m.y, 15);
+      g.fillStyle(0xfff3c4, A);
+      g.fillPoints(crescent(m.x, m.y, 9), true);
       break;
     }
     case 'diamondtile': {
