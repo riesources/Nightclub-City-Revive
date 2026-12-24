@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOCATIONS, MAP_ROADS, STARTER_LOCATION, getLocation } from '../../src/data/locations';
+import { LOCAL_PLAYLISTS } from '../../src/audio/music';
 import { FURNITURE } from '../../src/data/furnitureCatalog';
 import { buyAndPlace } from '../../src/domain/economy';
 import { createNewClub } from '../../src/domain/club';
@@ -11,7 +12,7 @@ import { LocalSaveRepository, MemoryStore, SAVE_KEY } from '../../src/persistenc
 import { validateState } from '../../src/persistence/validate';
 
 /** Locations that are open today. */
-const OPEN = [STARTER_LOCATION, 'main_street', 'nashville'];
+const OPEN = [STARTER_LOCATION, 'main_street', 'twilight_acropolis', 'nashville'];
 
 const rich = (): ClubState => ({ ...createNewClub(0), level: 12, cash: 1_000_000 });
 
@@ -57,8 +58,8 @@ describe('greyed-out locations cannot be entered', () => {
   it('the Game reports an error notice and changes nothing', () => {
     const game = new Game(rich(), createRng(1));
     const before = JSON.stringify(game.state);
-    expect(game.buyLocation('twilight_acropolis').ok).toBe(false);
-    expect(game.travel('twilight_acropolis').ok).toBe(false);
+    expect(game.buyLocation('neon_grid').ok).toBe(false);
+    expect(game.travel('neon_grid').ok).toBe(false);
     expect(JSON.stringify(game.state)).toBe(before);
   });
 });
@@ -154,6 +155,22 @@ describe('Main Street', () => {
   });
 });
 
+describe('Twilight Acropolis', () => {
+  it('opens at level 8 for $40,000 with its own decor and songs', () => {
+    expect(buyBlocker({ ...rich(), level: 7 }, 'twilight_acropolis')).toMatch(/level/i);
+    expect(buyBlocker({ ...rich(), cash: 39_999 }, 'twilight_acropolis')).toMatch(/cash/i);
+    const bought = buyLocation(rich(), 'twilight_acropolis');
+    if (!bought.ok) throw new Error(bought.reason);
+    const own = FURNITURE.filter((f) => f.location === 'twilight_acropolis');
+    expect(own.length).toBeGreaterThanOrEqual(4);
+    for (const f of own) {
+      expect(buyAndPlace(bought.state, f.id, 4, 3 + 2).ok).toBe(true);
+      expect(buyAndPlace(rich(), f.id, 4, 5).ok).toBe(false);
+    }
+    expect(LOCAL_PLAYLISTS.twilight_acropolis.hiphop!.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
 describe('Nashville', () => {
   it('can be bought at level 10 with $60,000, with its own decor and songs', () => {
     expect(buyBlocker({ ...rich(), level: 9 }, 'nashville')).toMatch(/level/i);
@@ -194,7 +211,7 @@ describe('v8 -> v9 migration and validation', () => {
   it('rejects an unknown location, a parked copy of the current one, and a broken parked club', () => {
     const base = JSON.parse(JSON.stringify(createNewClub(0)));
     expect(validateState({ ...base, location: 'atlantis' }).ok).toBe(false);
-    const slot = { clubName: 'X', room: base.room, furniture: [], staff: [], stock: { drinks: 1 }, stats: { drinksSold: 0, guestsVisited: 0, tipsEarned: 0 }, party: null, celebrity: null };
+    const slot = { clubName: 'X', room: base.room, furniture: [], staff: [], stock: { drinks: 1 }, stats: { drinksSold: 0, guestsVisited: 0, tipsEarned: 0 }, party: null, celebrity: null, parkedAt: 0 };
     expect(validateState({ ...base, parkedClubs: { [STARTER_LOCATION]: slot } }).ok).toBe(false);
     expect(validateState({ ...base, parkedClubs: { twilight_acropolis: slot } }).ok).toBe(true);
     expect(validateState({ ...base, parkedClubs: { twilight_acropolis: { ...slot, room: { cols: 1, rows: 1 } } } }).ok).toBe(false);

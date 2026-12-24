@@ -1,6 +1,4 @@
-import type Phaser from 'phaser';
-
-/** Minimal drawing surface so the same art code can target Phaser or Canvas2D. */
+/** Minimal drawing surface for people and portraits, drawn with Canvas2D. */
 export interface Painter {
   fill(color: number, alpha?: number): void;
   noStroke(): void;
@@ -10,41 +8,6 @@ export interface Painter {
   rect(x: number, y: number, w: number, h: number): void;
   roundRect(x: number, y: number, w: number, h: number, r: number): void;
   poly(points: { x: number; y: number }[], strokeToo?: boolean): void;
-}
-
-export class PhaserPainter implements Painter {
-  private strokeOn = false;
-  constructor(public g: Phaser.GameObjects.Graphics) {}
-  fill(color: number, alpha = 1) {
-    this.g.fillStyle(color, alpha);
-  }
-  noStroke() {
-    this.strokeOn = false;
-  }
-  stroke(width: number, color: number, alpha = 1) {
-    this.g.lineStyle(width, color, alpha);
-    this.strokeOn = true;
-  }
-  circle(x: number, y: number, r: number) {
-    this.g.fillCircle(x, y, r);
-    if (this.strokeOn) this.g.strokeCircle(x, y, r);
-  }
-  ellipse(x: number, y: number, w: number, h: number) {
-    this.g.fillEllipse(x, y, w, h);
-    if (this.strokeOn) this.g.strokeEllipse(x, y, w, h);
-  }
-  rect(x: number, y: number, w: number, h: number) {
-    this.g.fillRect(x, y, w, h);
-    if (this.strokeOn) this.g.strokeRect(x, y, w, h);
-  }
-  roundRect(x: number, y: number, w: number, h: number, r: number) {
-    this.g.fillRoundedRect(x, y, w, h, r);
-    if (this.strokeOn) this.g.strokeRoundedRect(x, y, w, h, r);
-  }
-  poly(points: { x: number; y: number }[], strokeToo = false) {
-    this.g.fillPoints(points, true);
-    if (strokeToo || this.strokeOn) this.g.strokePoints(points, true);
-  }
 }
 
 const css = (c: number, a = 1) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`;

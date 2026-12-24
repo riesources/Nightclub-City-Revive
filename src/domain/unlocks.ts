@@ -1,5 +1,6 @@
 import { CELEBRITIES } from '../data/celebrities';
 import { FURNITURE } from '../data/furnitureCatalog';
+import { getLocation } from '../data/locations';
 import { PARTIES } from '../data/parties';
 import { LEVEL_TITLES, LEVEL_XP, MAX_LEVEL, WORKER_SLOT_LEVELS, levelReward } from '../data/progression';
 import { roomSizeForLevel } from './progression';
@@ -33,7 +34,7 @@ export function unlocksAtLevel(level: number): Unlock[] {
     const slots = WORKER_SLOT_LEVELS.filter((l) => l === level).length;
     if (slots > 0) out.push({ kind: 'worker', label: slots === 1 ? 'New worker slot' : `${slots} new worker slots` });
   }
-  for (const f of FURNITURE) if (f.requiredLevel === level) out.push({ kind: 'furniture', id: f.id, label: f.name });
+  for (const f of FURNITURE) if (f.requiredLevel === level) out.push({ kind: 'furniture', id: f.id, label: f.location ? `${f.name} (${getLocation(f.location)?.name})` : f.name });
   for (const c of CELEBRITIES) if (c.requiredLevel === level) out.push({ kind: 'celebrity', id: c.id, label: c.name });
   for (const p of PARTIES) if (p.requiredLevel === level) out.push({ kind: 'party', id: p.id, label: p.name });
   return out;

@@ -49,6 +49,9 @@ export function createNewClub(now = Date.now()): ClubState {
     inventory: {},
     location: STARTER_LOCATION,
     parkedClubs: {},
+    goals: {},
+    daily: { day: null, streak: 0 },
+    lastPlayedAt: now,
     nextId: 1,
     savedAt: now,
   };
@@ -71,12 +74,12 @@ export function createNewClub(now = Date.now()): ClubState {
 }
 
 /** Luxury is derived from placed furniture (PROPOSED formula: sum of item luxury). */
-export function computeLuxury(state: ClubState): number {
+export function computeLuxury(state: Pick<ClubState, 'furniture'>): number {
   return state.furniture.reduce((sum, f) => sum + (getFurnitureDef(f.catalogId)?.luxury ?? 0), 0);
 }
 
 /** Guest capacity: PROPOSED, scales with room area and capped for performance. */
-export function guestCapacity(state: ClubState): number {
+export function guestCapacity(state: Pick<ClubState, 'room'>): number {
   return Math.min(tuning.maxGuests, Math.floor((state.room.cols * state.room.rows) / 4));
 }
 

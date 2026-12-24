@@ -9,12 +9,15 @@ import { GuestSimulation, type SimEvent, type SimHost } from './guests/simulatio
 import { createRng, type Rng } from './rng';
 import { bookCelebrity } from './celebrity';
 import { startParty } from './party';
-import { buyLocation, travelTo } from './world';
+import { claimDaily, claimGoal, dailyStatus, goalStatuses } from './goals';
+import { resumeClub } from './away';
+import { buyLocation, travelTo, waitingIncome } from './world';
+import { tuning } from '../data/tuning';
 import { getLocation } from '../data/locations';
 import { assignBartender, hireBartender, setBartenderMode, setBouncerPost, switchRole } from './staff';
 import type { ClubState, Facing, Genre, GridPoint, Result } from './types';
 
-export type GameEvent = SimEvent | { type: 'stateChanged' } | { type: 'notice'; message: string; tone: 'info' | 'error' | 'good' };
+export type GameEvent = SimEvent | { type: 'stateChanged' } | { type: 'awayIncome'; earned: number; ms: number } | { type: 'notice'; message: string; tone: 'info' | 'error' | 'good' };
 
 type Listener = (e: GameEvent) => void;
 
@@ -26,6 +29,7 @@ type Listener = (e: GameEvent) => void;
 export class Game implements SimHost {
   private _state: ClubState;
   readonly sim: GuestSimulation;
+  private lastTickAt: number | null = null;
   private listeners = new Set<Listener>();
 
   constructor(state: ClubState, rng: Rng = createRng(Date.now() & 0xffffffff)) {
@@ -71,7 +75,26 @@ export class Game implements SimHost {
     this.commit(next);
   }
 
+  /** The state to save: stamped with the last moment the club was really running, not the moment of saving. */
+  snapshot(): ClubState {
+    return { ...this._state, lastPlayedAt: this.lastTickAt ?? this._state.lastPlayedAt };
+  }
+
+  /** Catch up after time away (reopened game, hidden tab): events pause, a staffed club earns a little. */
+  resume(leftAt: number, now: number): void {
+    if (!(now > leftAt)) return;
+    const r = resumeClub(this._state, leftAt, now);
+    this.commit(r.state);
+    if (r.earned > 0) this.emit({ type: 'awayIncome', earned: r.earned, ms: now - leftAt });
+  }
+
   tick(now: number): void {
+    const last = this.lastTickAt;
+    this.lastTickAt = now;
+    if (last !== null && now - last > tuning.awayGapMs) {
+      this.sim.skipTime(now - last);
+      this.resume(last, now);
+    }
     this.sim.update(this, now);
   }
 
@@ -166,18 +189,27 @@ export class Game implements SimHost {
     draft.celebWishes = draft.celebWishes.includes(celebId) ? draft.celebWishes.filter((x) => x !== celebId) : [...draft.celebWishes, celebId];
     return this.apply({ ok: true, state: draft });
   }
-  buyLocation(id: string) {
-    const r = this.apply(buyLocation(this._state, id));
+  buyLocation(id: string, now = Date.now()) {
+    const r = this.apply(buyLocation(this._state, id, now));
     if (r.ok) {
       this.sim.clear();
       this.emit({ type: 'notice', message: `Welcome to ${getLocation(id)?.name ?? 'your new club'}!`, tone: 'good' });
     }
     return r;
   }
-  travel(id: string) {
-    const r = this.apply(travelTo(this._state, id));
+  travel(id: string, now = Date.now()) {
+    const earned = waitingIncome(this._state, id, now);
+    const r = this.apply(travelTo(this._state, id, now), earned > 0 ? `This club made $${earned.toLocaleString('en-US')} while you were away` : undefined);
     if (r.ok) this.sim.clear();
     return r;
+  }
+  claimGoal(id: string) {
+    const g = goalStatuses(this._state).find((x) => x.def.id === id);
+    return this.apply(claimGoal(this._state, id), `${g?.def.name}: +$${(g?.tier?.reward ?? 0).toLocaleString('en-US')}`);
+  }
+  claimDaily(now = Date.now()) {
+    const d = dailyStatus(this._state, now);
+    return this.apply(claimDaily(this._state, now), `Daily reward: +$${d.reward.toLocaleString('en-US')}`);
   }
   dismissTutorial() {
     const draft = clone(this._state);

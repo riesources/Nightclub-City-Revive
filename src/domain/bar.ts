@@ -29,10 +29,15 @@ export interface DrinkOrder {
   status: 'pending' | 'served' | 'failed';
 }
 
+/** Fancier bars pour pricier drinks (PROPOSED): the bar's luxury adds to the base price, up to a cap. */
+export function drinkPriceAt(barLuxury: number): number {
+  return tuning.drinkPrice + Math.min(tuning.barPriceMaxBonus, Math.floor(barLuxury * tuning.barPricePerLuxury));
+}
+
 /** PROPOSED tip: drink price x the guest's tip rate, scaled by happiness (0-100) and luxury. */
-export function tipFor(happiness: number, luxury: number, tipRate = 0.15): number {
+export function tipFor(happiness: number, luxury: number, tipRate = 0.15, price: number = tuning.drinkPrice): number {
   const h = Math.max(0, Math.min(100, happiness)) / 60;
-  return Math.round(tuning.drinkPrice * tipRate * h * (1 + luxury * tuning.luxuryTipFactor));
+  return Math.round(price * tipRate * h * (1 + luxury * tuning.luxuryTipFactor));
 }
 
 /** Cover charge at the door: $5 base CONFIRMED, popularity scaling PROPOSED. */
@@ -55,7 +60,7 @@ export type ServeResult = { ok: true; state: ClubState; paid: number; tip: numbe
  * Serve one drink for an order. Exactly once per order: stock -1, cash += price + tip.
  * The order object is marked so a repeated call is rejected.
  */
-export function serveDrink(state: ClubState, order: DrinkOrder, happiness: number, luxury: number, tipRate = 0.15, tipMultiplier = 1): ServeResult {
+export function serveDrink(state: ClubState, order: DrinkOrder, happiness: number, luxury: number, tipRate = 0.15, tipMultiplier = 1, price: number = tuning.drinkPrice): ServeResult {
   if (order.status !== 'pending') return { ok: false, reason: 'Order already processed' };
   if (state.stock.drinks <= 0) {
     order.status = 'failed';
@@ -63,8 +68,8 @@ export function serveDrink(state: ClubState, order: DrinkOrder, happiness: numbe
   }
   const draft = clone(state);
   draft.stock.drinks -= 1;
-  const tip = Math.round(tipFor(happiness, luxury, tipRate) * tipMultiplier);
-  const paid = tuning.drinkPrice + tip;
+  const tip = Math.round(tipFor(happiness, luxury, tipRate, price) * tipMultiplier);
+  const paid = price + tip;
   const { leveledUp, reward } = creditIncome(draft, paid);
   draft.stats.drinksSold += 1;
   draft.stats.tipsEarned += tip;

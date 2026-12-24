@@ -1,5 +1,6 @@
 import { LOCATIONS, STARTER_LOCATION, getLocation } from '../data/locations';
 import { tuning } from '../data/tuning';
+import { awayEarnings, pauseEvents } from './away';
 import { clone, createNewClub } from './club';
 import { roomSizeForLevel } from './progression';
 import { fail, ok, type ClubSlot, type ClubState, type Result } from './types';
@@ -13,7 +14,7 @@ export function isOwned(state: ClubState, id: string): boolean {
   return state.location === id || id in state.parkedClubs;
 }
 
-const toSlot = (s: ClubState): ClubSlot => ({
+const toSlot = (s: ClubState, now: number): ClubSlot => ({
   clubName: s.clubName,
   room: s.room,
   furniture: s.furniture,
@@ -22,6 +23,7 @@ const toSlot = (s: ClubState): ClubSlot => ({
   stats: s.stats,
   party: s.party,
   celebrity: s.celebrity,
+  parkedAt: now,
 });
 
 /** Make `slot` the active club of `draft` (the draft's current club must already be parked). */
@@ -50,30 +52,42 @@ export function buyBlocker(state: ClubState, id: string): string | null {
 }
 
 /** Buy a club and move in. The new club comes with the same small starter layout as the first. */
-export function buyLocation(state: ClubState, id: string): Result {
+export function buyLocation(state: ClubState, id: string, now = Date.now()): Result {
   const blocker = buyBlocker(state, id);
   if (blocker) return fail(blocker);
   const loc = getLocation(id)!;
   const draft = clone(state);
   draft.cash -= loc.price;
-  draft.parkedClubs[draft.location] = toSlot(draft);
-  const fresh = createNewClub(state.savedAt);
+  draft.parkedClubs[draft.location] = toSlot(draft, now);
+  const fresh = createNewClub(now);
   activate(draft, id, {
-    ...toSlot(fresh),
+    ...toSlot(fresh, now),
     clubName: `${loc.name} Club`,
     stock: { drinks: tuning.startingDrinkStock },
   });
   return ok(draft);
 }
 
-/** Travel to a club you own. Guests are transient, so the caller clears the simulation. */
-export function travelTo(state: ClubState, id: string): Result {
+/** Cash a parked club has made since you left it. */
+export function waitingIncome(state: ClubState, id: string, now: number): number {
+  const slot = state.parkedClubs[id];
+  return slot ? awayEarnings(slot, state.popularity, now - slot.parkedAt) : 0;
+}
+
+/**
+ * Travel to a club you own and collect what it made while you were gone. Its
+ * party and celebrity pick up where they stopped. Guests are transient, so the
+ * caller clears the simulation.
+ */
+export function travelTo(state: ClubState, id: string, now = Date.now()): Result {
   if (!isOwned(state, id)) return fail('You do not own a club there');
   if (state.location === id) return fail('You are already here');
   const draft = clone(state);
   const slot = draft.parkedClubs[id];
   Reflect.deleteProperty(draft.parkedClubs, id);
-  draft.parkedClubs[draft.location] = toSlot(draft);
+  draft.parkedClubs[draft.location] = toSlot(draft, now);
+  pauseEvents(slot, slot.parkedAt, now);
+  draft.cash += waitingIncome(state, id, now);
   activate(draft, id, slot);
   return ok(draft);
 }

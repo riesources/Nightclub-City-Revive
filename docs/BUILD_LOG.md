@@ -349,3 +349,15 @@ Inspect the screenshots in S7 and S9 (HUD and build mode). Measure the tile rati
 - Local crowd: caps, ponytails and fedoras; +12% tips while the Pop mix plays. Its four own songs came in with the district songs change.
 - Tests: `tests/unit/world.test.ts` (buy rules, exclusive decor). Screenshot: `docs/screenshots/nashville.png`. The map screenshot is retaken and the map footnote no longer lists which places are open.
 - Not done: the neon guitar is a standing sign, not hung on the wall as on the board; the other six districts.
+
+## Audit fixes, goals and Twilight Acropolis (save version 10)
+
+- **Bugs fixed:** parties and celebrity visits wait while you are away; levels now go to 25, so Tokyo's level can be reached; the map shows stars for every club you own; on phones the drink tube no longer covers the scores and the map is a list. Bottle alcoves no longer hang past the end of the wall.
+- **Speed:** furniture, people and the room are drawn once and reused (`src/render/spriteCache.ts`, room art moved to `src/render/roomArt.ts`). Measured in a software-rendered browser, so only the ratio means anything: a full club (40 guests, 110 items) went from 1.6 to 6.2 frames per second, the starter club from 6.5 to 12.9. Phaser is now its own file, so an update to the game no longer re-downloads the engine.
+- **Balance:** see D31. Three long bars earn about 1.9 times one basic bar in a full club.
+- **Goals and daily reward:** trophy button with a count of rewards waiting (`src/domain/goals.ts`). The day changes at local midnight; a missed day restarts the streak.
+- **Away income:** `src/domain/away.ts`. The map shows what each other club has waiting; it is paid when you arrive.
+- **Phone:** pinch to zoom, bigger buttons, a Rotate button while placing.
+- **Twilight Acropolis** (level 8, $40,000): ruined marble colonnade with violet arches, torches and a crescent moon. Exclusive decor: Broken Marble Column, Violet Flame Brazier, Watching Gargoyle, Crescent Moon Arch. Songs (Hip-Hop): Moonlit Marble, Torchlight Cypher, Violet Arches, Gargoyle Bounce. All PROPOSED.
+- Tests: `away`, `goals` and `sprites` test files, plus Acropolis cases in `world.test.ts`. Screenshots: `twilight-acropolis.png`, `goals.png`, `map.png`.
+- Not done: the friends bar (left out on request) and the other five districts. Not tried on a physical phone, only an emulated one.

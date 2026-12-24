@@ -1,6 +1,6 @@
 import type { AvatarAppearance } from '../data/appearanceCatalog';
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 /**
  * The first four are CONFIRMED (GameYum guide: club mix, hip hop, electronica,
@@ -65,6 +65,8 @@ export interface ClubSlot {
   stats: { drinksSold: number; guestsVisited: number; tipsEarned: number };
   party: { id: string; startsAt: number; endsAt: number; guests: number } | null;
   celebrity: { id: string; arrivesAt: number; leavesAt: number } | null;
+  /** When you left this club: its events pause and its away income counts from here. */
+  parkedAt: number;
 }
 
 /** Persisted club state. Transient simulation data (guests, paths, queues) is never saved. */
@@ -101,6 +103,12 @@ export interface ClubState {
   location: string;
   /** Your other clubs, parked by location id until you travel back. */
   parkedClubs: Record<string, ClubSlot>;
+  /** Goal id -> tiers already claimed. */
+  goals: Record<string, number>;
+  /** Daily reward: the last local day claimed (see localDay) and the streak it reached. */
+  daily: { day: number | null; streak: number };
+  /** The last moment the club was actually running. */
+  lastPlayedAt: number;
   /** Monotonic counter for stable ids. */
   nextId: number;
   savedAt: number;

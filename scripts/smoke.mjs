@@ -11,7 +11,7 @@ const shotsArg = process.argv.indexOf('--shots');
 const SHOTS = shotsArg > 0 ? process.argv[shotsArg + 1] : 'artifacts';
 mkdirSync(SHOTS, { recursive: true });
 
-const executablePath = process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const executablePath = process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium';
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
 const results = [];
 const check = (name, pass, detail = '') => {

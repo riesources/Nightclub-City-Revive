@@ -8,6 +8,8 @@ The layout, characters, furniture and interface are modelled closely on historic
 
 ![Main Street, the second club](docs/screenshots/main-street.png)
 
+![Twilight Acropolis, marble ruins under a crescent moon](docs/screenshots/twilight-acropolis.png)
+
 ![Nashville, the third club](docs/screenshots/nashville.png)
 
 | DJ card | Guest card | Decorate |
@@ -19,10 +21,12 @@ The layout, characters, furniture and interface are modelled closely on historic
 | ![Guests sitting](docs/screenshots/seating.png) | ![More furniture](docs/screenshots/furniture2.png) | ![World map](docs/screenshots/map.png) |
 | **Progress** | **Furniture pack** | **Inventory** |
 | ![Progress screen](docs/screenshots/progress.png) | ![Furniture pack](docs/screenshots/furniture.png) | ![Inventory](docs/screenshots/inventory.png) |
+| **Goals** | | |
+| ![Goals and daily reward](docs/screenshots/goals.png) | | |
 
 ## Play online
 
-**▶ Play now: https://riesources.github.io/Nightclub-City-Revive/** (no install needed, works in any modern desktop browser)
+**▶ Play now: https://riesources.github.io/Nightclub-City-Revive/** (no install needed, works in any modern browser, on a computer or a phone)
 
 ## How to run it locally
 
@@ -66,8 +70,10 @@ The `dist/` folder is plain static files. You can host it on any static web host
 - **Club name:** click it (top right) to rename your club.
 - **Progress:** click your level badge or XP bar to see what you've unlocked and what's coming next.
 - **Inventory:** click placed furniture and choose **Store** to keep it; place it again for free from the box tab in Decorate. **Clear Club** stores everything.
-- **Rotate:** press `R` while placing, or **Rotate** on a furniture card, to turn items through all four directions.
-- Drag to pan, and scroll to zoom. Click any guest to see their card.
+- **Rotate:** press `R` while placing, or tap **Rotate** in the bar or on a furniture card, to turn items through all four directions.
+- **Goals:** click the trophy (top left) for goals and a daily cash reward. Your staff also earn a little while you are away.
+- **Map:** buy and travel between clubs. DJ Alley, Main Street, Twilight Acropolis and Nashville are open; each has its own look, decor and songs.
+- Drag to pan, and scroll or pinch to zoom. Click any guest to see their card.
 
 Your club saves automatically in your browser. Use **Settings** (gear icon) to export, import or reset your save.
 
@@ -85,7 +91,7 @@ The game is written in **TypeScript** and runs in any modern web browser.
 
 - **Game engine: Phaser 3.** This draws the isometric club, moves the guests around and handles mouse input.
 - **Interface: HTML and CSS.** The panels, cards, buttons and HUD are ordinary web page elements laid over the game. The icons are SVG drawings written directly in the code.
-- **Graphics: drawn in code.** There are no image files. Characters and furniture are made of shapes in TypeScript, using Phaser for the club and the browser's built-in drawing canvas for the menu pictures.
+- **Graphics: drawn in code.** There are no image files. Characters and furniture are made of shapes in TypeScript, drawn once on the browser's drawing canvas and then moved around by Phaser.
 - **Music: the Web Audio API.** The browser's built-in sound system generates the drums, bass and chords live: 6 mixes (Club, Hip-Hop, Electronic, Pop, House, Latin) with 3 original tracks each.
 - **Tools:**
   - Vite runs the development server and builds the finished game.
@@ -110,7 +116,11 @@ The game is written in **TypeScript** and runs in any modern web browser.
 
 - **Parties**: hit **THROW A PARTY!** (top right) for a rush of guests and sweeping party lights. Reach the guest goal before the timer ends to win cash and popularity.
 
-Not built yet: neighbors/friends bar. See [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md).
+- **Goals and daily rewards**: eight goals with growing cash rewards, and a daily reward that grows over a seven-day streak.
+
+- **Away income**: a club with a DJ booth and a working bartender earns a little cash while you are away, for up to 8 hours. Parties and celebrity visits wait for you.
+
+Not built yet: neighbors/friends bar, and five of the nine locations. See [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md).
 
 ## Layout
 

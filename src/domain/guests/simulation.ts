@@ -3,7 +3,7 @@ import { getFurnitureDef } from '../../data/furnitureCatalog';
 import { tuning } from '../../data/tuning';
 import { GUEST_BIAS_PERCENT, LOCATION_TIP_BONUS, getLocation } from '../../data/locations';
 import { CELEB_SPEND_EVERY_MS, getCelebrity } from '../../data/celebrities';
-import { chargeCover, serveDrink } from '../bar';
+import { chargeCover, drinkPriceAt, serveDrink } from '../bar';
 import { celebrityPhase, finishCelebrityVisit } from '../celebrity';
 import { getParty } from '../../data/parties';
 import { finishParty, partyActive } from '../party';
@@ -501,8 +501,10 @@ export class GuestSimulation {
 
   goToBar(g: Guest, w: WorldCache, state: ClubState, now: number, host: SimHost): void {
     const here = guestCell(g);
+    const crowd = new Map<string, number>();
+    for (const o of this.guests) if (o !== g && o.barId) crowd.set(o.barId, (crowd.get(o.barId) ?? 0) + 1);
     const options = w.staffedBars
-      .flatMap((b) => b.cells.map((c) => ({ bar: b.id, c, d: Math.abs(c.col - here.col) + Math.abs(c.row - here.row) })))
+      .flatMap((b) => b.cells.map((c) => ({ bar: b.id, c, d: (crowd.get(b.id) ?? 0) * tuning.barQueueAversion + Math.abs(c.col - here.col) + Math.abs(c.row - here.row) })))
       .sort((a, b) => a.d - b.d);
     for (const o of options.slice(0, 6)) {
       if (this.walkTo(g, w, state, o.c)) {
@@ -530,7 +532,9 @@ export class GuestSimulation {
       const fx = bartenderModeEffect(bartenderForBar(state, barId)!.mode);
       if (now < Math.max(this.nextServeAt.get(barId) ?? 0, g.queuedAt + fx.serveMs)) continue;
       const luxury = this.world(state).luxury;
-      const res = serveDrink(state, g.order, g.happiness, luxury, g.tipRate, fx.tipMultiplier * (isPlaying(state, now) && state.dj.genre === getLocation(state.location)?.signatureMix ? LOCATION_TIP_BONUS : 1));
+      const bar = state.furniture.find((f) => f.id === barId);
+      const price = drinkPriceAt((bar && getFurnitureDef(bar.catalogId)?.luxury) ?? 0);
+      const res = serveDrink(state, g.order, g.happiness, luxury, g.tipRate, fx.tipMultiplier * (isPlaying(state, now) && state.dj.genre === getLocation(state.location)?.signatureMix ? LOCATION_TIP_BONUS : 1), price);
       queue.shift();
       g.barId = null;
       g.order = null;
@@ -802,6 +806,20 @@ export class GuestSimulation {
     if (!g || g.state === 'LEAVING') return false;
     g.happiness = Math.min(100, g.happiness + tuning.dedicateHappinessBoost);
     return true;
+  }
+
+  /**
+   * The club was frozen for `ms` (hidden tab, sleep): move every runtime clock
+   * along so guests carry on where they stopped instead of all timing out.
+   */
+  skipTime(ms: number): void {
+    for (const g of this.guests) {
+      for (const k of ['troubleAt', 'stateSince', 'activityEndsAt', 'visitEndsAt', 'queuedAt', 'patienceDeadline', 'lastProgressAt'] as const) g[k] += ms;
+    }
+    for (const m of [this.nextServeAt, this.bouncerBusyUntil]) for (const [k, t] of m) m.set(k, t + ms);
+    this.nextSpawnAt += ms;
+    this.nextCelebSpendAt += ms;
+    if (this.lastUpdate !== null) this.lastUpdate += ms;
   }
 
   /** Remove all guests (used on reset / load). */

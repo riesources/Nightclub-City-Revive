@@ -49,7 +49,11 @@ export type ArtStyle =
   | 'neonguitar'
   | 'barrel'
   | 'jukebox'
-  | 'stage';
+  | 'stage'
+  | 'column'
+  | 'brazier'
+  | 'gargoyle'
+  | 'moonarch';
 
 export interface FurnitureDef {
   id: string;
@@ -132,6 +136,11 @@ export const FURNITURE: readonly FurnitureDef[] = [
   f({ id: 'awning_stripe', name: 'Striped Shop Awning', category: 'decor', kind: 'decor', price: 6000, requiredLevel: 5, w: 2, h: 1, luxury: 75, walkable: false, location: 'main_street', art: { style: 'awning', top: 0xd8202f, side: 0x7a0e17, height: 46 } }),
   f({ id: 'sign_marquee', name: 'Theatre Marquee Sign', category: 'decor', kind: 'decor', price: 9000, requiredLevel: 6, w: 2, h: 1, luxury: 110, walkable: false, location: 'main_street', art: { style: 'marquee', top: 0xfff3c4, side: 0x5a0f1a, height: 52, glow: 0xffd166 } }),
   f({ id: 'clock_street', name: 'Street Clock', category: 'decor', kind: 'decor', price: 7000, requiredLevel: 6, w: 1, h: 1, luxury: 85, walkable: false, location: 'main_street', art: { style: 'streetclock', top: 0xf6efd8, side: 0x1f3d2e, height: 76 } }),
+  // Twilight Acropolis exclusives (PROPOSED)
+  f({ id: 'column_marble', name: 'Broken Marble Column', category: 'decor', kind: 'decor', price: 4500, requiredLevel: 8, w: 1, h: 1, luxury: 62, walkable: false, location: 'twilight_acropolis', art: { style: 'column', top: 0xe6e0f0, side: 0x9a92ae, height: 60 } }),
+  f({ id: 'brazier_violet', name: 'Violet Flame Brazier', category: 'decor', kind: 'decor', price: 6500, requiredLevel: 8, w: 1, h: 1, luxury: 82, walkable: false, location: 'twilight_acropolis', art: { style: 'brazier', top: 0xb85cff, side: 0x2a2433, height: 48, glow: 0xb85cff } }),
+  f({ id: 'gargoyle_stone', name: 'Watching Gargoyle', category: 'decor', kind: 'decor', price: 9000, requiredLevel: 9, w: 1, h: 1, luxury: 110, walkable: false, location: 'twilight_acropolis', art: { style: 'gargoyle', top: 0x8d879e, side: 0x514b62, height: 54, glow: 0xff4d6d } }),
+  f({ id: 'arch_moon', name: 'Crescent Moon Arch', category: 'decor', kind: 'decor', price: 12000, requiredLevel: 10, w: 2, h: 1, luxury: 145, walkable: false, location: 'twilight_acropolis', art: { style: 'moonarch', top: 0xe6e0f0, side: 0x9a92ae, height: 78, glow: 0xb85cff } }),
   // Nashville exclusives (PROPOSED)
   f({ id: 'barrel_whiskey', name: 'Whiskey Barrel', category: 'decor', kind: 'decor', price: 5000, requiredLevel: 10, w: 1, h: 1, luxury: 70, walkable: false, location: 'nashville', art: { style: 'barrel', top: 0xb27a3f, side: 0x6b4423, height: 26 } }),
   f({ id: 'jukebox_retro', name: 'Retro Jukebox', category: 'decor', kind: 'decor', price: 10000, requiredLevel: 10, w: 1, h: 1, luxury: 120, walkable: false, location: 'nashville', art: { style: 'jukebox', top: 0xc9382a, side: 0x6a1710, height: 52, glow: 0xffd166 } }),

@@ -81,6 +81,15 @@ export const LOCAL_PLAYLISTS: Record<string, Partial<Record<Genre, Track[]>>> = 
       { name: 'Clock Tower Midnight', bpm: 120, root: 43, swing: 0.08, lead: 'stab', kick: FOUR, snare: [0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0], hat: OFFHAT, bass: [0, X, 0, X, X, 0, X, 10, 0, X, 0, X, X, 7, X, 5], chords: [0, 8, 5, 10], perc: [0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0] },
     ],
   },
+  // Twilight Acropolis: slow, dark hip-hop with minor bells, plucks and half-time drums
+  twilight_acropolis: {
+    hiphop: [
+      { name: 'Moonlit Marble', bpm: 84, root: 40, swing: 0.12, lead: 'bell', kick: [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0], snare: BACKBEAT, hat: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1], bass: [0, X, X, X, X, X, X, 0, X, X, 3, X, X, X, X, X], chords: [0, 8, 3, 10] },
+      { name: 'Torchlight Cypher', bpm: 92, root: 43, swing: 0.15, lead: 'pluck', kick: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0], snare: BACKBEAT, hat: [1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0], bass: [0, X, X, 0, X, X, X, X, X, X, 7, 5, X, X, 3, X], chords: [0, 0, 8, 7] },
+      { name: 'Violet Arches', bpm: 88, root: 38, swing: 0.1, lead: 'arp', kick: [1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1], hat: OFFHAT, bass: [0, X, X, X, X, X, 0, X, X, 12, X, X, 10, X, X, X], chords: [0, 3, 8, 7], perc: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0] },
+      { name: 'Gargoyle Bounce', bpm: 98, root: 41, swing: 0.08, lead: 'stab', kick: [1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0], snare: BACKBEAT, hat: [1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1], bass: [0, X, X, X, X, 0, X, X, 0, X, X, X, X, X, 1, X], chords: [0, 1, 0, 10] },
+    ],
+  },
   // Nashville: country-pop two-steps with plucked guitar-style leads and walking bass
   nashville: {
     pop: [

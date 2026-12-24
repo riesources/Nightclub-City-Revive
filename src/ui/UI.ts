@@ -17,7 +17,9 @@ import type { Game, GameEvent } from '../domain/game';
 import { moodWord, type Guest } from '../domain/guests/guest';
 import { xpProgress } from '../domain/progression';
 import { LOCATIONS, MAP_ROADS, getLocation } from '../data/locations';
-import { buyBlocker, isOwned, starRating } from '../domain/world';
+import { DAILY_REWARDS } from '../data/goals';
+import { dailyReward, dailyStatus, goalStatuses, rewardsWaiting } from '../domain/goals';
+import { buyBlocker, isOwned, starRating, waitingIncome } from '../domain/world';
 import { bartenderForBar, workerSlots } from '../domain/staff';
 import { GENRES, GENRE_LABELS, type Genre } from '../domain/types';
 import type { SaveRepository } from '../persistence/SaveRepository';
@@ -163,6 +165,9 @@ export class UI {
       case 'notice':
         this.toast(e.message, e.tone);
         break;
+      case 'awayIncome':
+        this.notice('While you were away', `Your staff kept the club open and made $${fmt(e.earned)}. Parties and celebrity visits waited for you.`);
+        break;
       case 'levelUp':
         this.showLevelUp(e.level, e.reward);
         break;
@@ -255,7 +260,9 @@ export class UI {
     r.qRecord = h('button', { class: 'qbtn', title: 'Refresh Set', 'aria-label': 'Refresh Set', onclick: () => this.openGenrePicker() }, icon(ICONS.record));
     r.qBass = h('button', { class: 'qbtn', title: 'Drop Bass: send guests to the bar', 'aria-label': 'Drop Bass', onclick: () => this.game.dropTheBass() }, icon(ICONS.speaker));
     r.qMic = h('button', { class: 'qbtn', title: 'Dedicate Song: click a guest to cheer them up', 'aria-label': 'Dedicate Song', onclick: () => this.toggleDedicate() }, icon(ICONS.mic));
-    this.quick.append(h('div', { class: 'qcol' }, r.qRecord, r.timer), r.qBass, r.qMic);
+    r.goalCount = h('span', { class: 'inv-count hidden' });
+    r.qGoals = h('button', { class: 'qbtn goals-btn', title: 'Goals and daily reward', 'aria-label': 'Goals and daily reward', onclick: () => this.openGoals() }, icon(ICONS.goals), r.goalCount);
+    this.quick.append(h('div', { class: 'qcol' }, r.qRecord, r.timer), r.qBass, r.qMic, r.qGoals);
 
     // Drink tube on the right edge
     r.tubeFill = h('div', { class: 'tube-fill' });
@@ -332,6 +339,9 @@ export class UI {
       this.portraitKey = key;
       r.portrait.replaceChildren(portrait(s.appearance, 64));
     }
+    const waiting = rewardsWaiting(s, Date.now());
+    if (r.goalCount.textContent !== String(waiting)) r.goalCount.textContent = String(waiting);
+    r.goalCount.classList.toggle('hidden', waiting === 0);
     this.renderDjStatus();
     this.renderPartyPill();
   }
@@ -762,17 +772,19 @@ export class UI {
     const m = this.ix.mode;
     const text =
       m.kind === 'place'
-        ? `Placing ${getFurnitureDef(m.catalogId)?.name} — click a tile to ${m.fromInventory ? 'place it (free, from inventory)' : 'buy'}${features.rotation ? ', R to rotate' : ''}, Esc / right-click to cancel`
+        ? `Placing ${getFurnitureDef(m.catalogId)?.name} — click a tile to ${m.fromInventory ? 'place it (free, from inventory)' : 'buy'}`
         : m.kind === 'move'
-          ? `Moving — click a tile to drop${features.rotation ? ', R to rotate' : ''}, Esc to cancel (no charge)`
+          ? `Moving — click a tile to drop (no charge)`
           : m.kind === 'dedicate'
-            ? 'Dedicate Song — click a guest. Esc to cancel.'
+            ? 'Dedicate Song — click a guest'
             : m.kind === 'post'
-              ? `Set bouncer post — click a tile. They cover ${tuning.bouncerRadius} tiles around it. Esc to cancel.`
+              ? `Set bouncer post — click a tile. They cover ${tuning.bouncerRadius} tiles around it`
               : '';
     this.modeBar.textContent = text;
     this.modeBar.classList.toggle('hidden', !text);
-    if (text) this.modeBar.append(h('button', { class: 'btn tiny', onclick: () => this.ix.setMode({ kind: 'normal' }) }, 'Cancel'));
+    if (features.rotation && (m.kind === 'place' || m.kind === 'move'))
+      this.modeBar.append(h('button', { class: 'btn tiny', title: 'Rotate (R)', onclick: () => this.ix.setMode({ ...m, facing: nextFacing(m.facing) }) }, 'Rotate'));
+    if (text) this.modeBar.append(h('button', { class: 'btn tiny', title: 'Cancel (Esc)', onclick: () => this.ix.setMode({ kind: 'normal' }) }, 'Cancel'));
     if (!this.build.classList.contains('hidden')) this.renderBuild();
   }
 
@@ -1018,7 +1030,8 @@ export class UI {
       const here = s.location === loc.id;
       const owned = isOwned(s, loc.id);
       const blocker = owned ? null : buyBlocker(s, loc.id);
-      const stars = owned ? starRating(here ? s.popularity : 0) : 0;
+      const waiting = owned && !here ? waitingIncome(s, loc.id, Date.now()) : 0;
+      const stars = owned ? starRating(s.popularity) : 0;
       let action: HTMLElement;
       if (here) action = h('div', { class: 'map-here' }, 'You are here');
       else if (owned)
@@ -1034,6 +1047,7 @@ export class UI {
         owned
           ? h('div', { class: 'map-stars', 'aria-label': `${stars} of 5 stars` }, '★'.repeat(stars) + '☆'.repeat(5 - stars))
           : h('div', { class: 'map-req' }, `Level ${loc.requiredLevel}${loc.playable ? '' : '+'}`),
+        waiting > 0 ? h('div', { class: 'map-waiting' }, `$${fmt(waiting)} waiting`) : null,
         action,
       );
     });
@@ -1047,6 +1061,87 @@ export class UI {
         h('button', { class: 'btn ok corner', onclick: close }, 'OK'),
         h('div', { class: 'map-board' }, h('div', { class: 'map-roads', 'aria-hidden': 'true', html: `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${roads}</svg>` }), ...nodes),
         h('div', { class: 'placeholder-note' }, 'Places with a Travel or Buy button are open. The greyed-out ones will open as they are built; their levels and prices are estimates.'),
+      ),
+    );
+    document.body.append(el);
+  }
+
+  /** Goals and the daily reward. The original's missions are not documented, so these are our own. */
+  private openGoals(): void {
+    const body = h('div', { class: 'goals-body' });
+    const render = () => {
+      const s = this.game.state;
+      const now = Date.now();
+      const d = dailyStatus(s, now);
+      const done = d.ready ? d.streak - 1 : d.streak;
+      const week = Math.floor((Math.max(1, d.streak) - 1) / DAILY_REWARDS.length) * DAILY_REWARDS.length;
+      const days = DAILY_REWARDS.map((_, i) => {
+        const n = week + i + 1;
+        const state = n <= done ? 'done' : d.ready && n === d.streak ? 'today' : '';
+        return h('div', { class: `daily-day ${state}` }, h('div', {}, `Day ${n}`), h('div', { class: 'daily-cash' }, n <= done ? '✓' : `$${fmt(dailyReward(n, s.level))}`));
+      });
+      const rows = goalStatuses(s).map(({ def, claimed, tier, value, ready }) => {
+        const total = def.tiers.length;
+        const target = tier?.target ?? def.tiers[total - 1].target;
+        return h(
+          'div',
+          { class: `goal${ready ? ' ready' : ''}${tier ? '' : ' done'}`, 'data-goal': def.id },
+          h(
+            'div',
+            { class: 'goal-main' },
+            h('div', { class: 'goal-name' }, def.name, h('span', { class: 'goal-tiers', 'aria-label': `${claimed} of ${total} steps done` }, '★'.repeat(claimed) + '☆'.repeat(total - claimed))),
+            h('div', { class: 'goal-text' }, def.text.replace('{n}', fmt(target))),
+            h('div', { class: 'party-bar' }, h('div', { class: 'party-bar-fill', style: `width:${Math.min(100, (value / target) * 100)}%` })),
+            h('div', { class: 'goal-num' }, `${fmt(Math.min(value, target))} / ${fmt(target)}`),
+          ),
+          tier
+            ? h(
+                'button',
+                {
+                  class: `btn${ready ? ' ok' : ''}`,
+                  disabled: !ready,
+                  onclick: () => {
+                    this.game.claimGoal(def.id);
+                    render();
+                  },
+                },
+                ready ? `Claim $${fmt(tier.reward)}` : `$${fmt(tier.reward)}`,
+              )
+            : h('div', { class: 'goal-done' }, 'Complete'),
+        );
+      });
+      body.replaceChildren(
+        h(
+          'div',
+          { class: 'daily' },
+          h('div', { class: 'daily-days' }, ...days),
+          h(
+            'button',
+            {
+              class: `btn daily-claim${d.ready ? ' ok' : ''}`,
+              disabled: !d.ready,
+              onclick: () => {
+                this.game.claimDaily();
+                render();
+              },
+            },
+            d.ready ? `Claim today's $${fmt(d.reward)}` : 'Come back tomorrow',
+          ),
+        ),
+        h('div', { class: 'goal-list' }, ...rows),
+      );
+    };
+    render();
+    const el: HTMLElement = h(
+      'div',
+      { class: 'modal-backdrop', onclick: (e: Event) => e.target === el && el.remove() },
+      h(
+        'div',
+        { class: 'modal panel-tabbed goals-panel', role: 'dialog', 'aria-label': 'Goals' },
+        h('div', { class: 'tab-label' }, icon(ICONS.goals, 'tab-icon'), 'Goals'),
+        h('button', { class: 'btn ok corner', onclick: () => el.remove() }, 'OK'),
+        body,
+        h('div', { class: 'placeholder-note' }, 'Come back each day to keep the daily reward growing. Rewards are cash and do not add XP.'),
       ),
     );
     document.body.append(el);
@@ -1357,6 +1452,7 @@ export class UI {
       }
       if (await this.confirm('Replace your current club with the imported save?', 'Import')) {
         this.game.replaceState(r.state);
+        this.game.resume(r.state.lastPlayedAt, Date.now());
         el.remove();
       }
     });
@@ -1375,7 +1471,7 @@ export class UI {
             {
               class: 'btn',
               onclick: () => {
-                const blob = new Blob([this.repo.exportJson(this.game.state)], { type: 'application/json' });
+                const blob = new Blob([this.repo.exportJson(this.game.snapshot())], { type: 'application/json' });
                 const a = h('a', { href: URL.createObjectURL(blob), download: 'nightclub-revive-save.json' });
                 a.click();
                 URL.revokeObjectURL(a.href);
@@ -1419,7 +1515,8 @@ export class UI {
       ['Guests', `Guests pay a $${tuning.coverChargeBase} cover charge at the door. As your Popularity grows, they'll pay more!`],
       ['Drinks', `Guests get thirsty and buy drinks from staffed bars. Watch the drink tube on the right and click + to restock ${tuning.barRefillAmount} drinks.`],
       ['DJ moves', 'Drop Bass sends everyone to the bar. Dedicate Song cheers up a guest — click the mic, then the guest.'],
-      ['Decorate', 'Use the paint bucket to buy furniture. More Luxury means bigger tips. Drag to look around, scroll to zoom.'],
+      ['Decorate', 'Use the paint bucket to buy furniture. More Luxury means bigger tips. Drag to look around; scroll or pinch to zoom.'],
+      ['Goals', 'Tap the trophy for goals and a daily reward. Your staff also earn a little cash while you are away.'],
     ];
     let i = 0;
     const bubble = h('div', { class: 'guide-bubble' });

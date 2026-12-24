@@ -53,10 +53,24 @@ export const tuning = {
   speedServeMultiplier: 0.5,
   /** PROPOSED */
   startingDrinkStock: 100,
-  /** PROPOSED: how long a bartender takes per drink. */
-  serveDurationMs: 1800,
+  /** PROPOSED: how long a bartender takes per drink. One bartender covers a starter club; a full one needs several. */
+  serveDurationMs: 4000,
   /** PROPOSED: how long a guest stands drinking. */
   drinkDurationMs: 4000,
+
+  /** PROPOSED: each point of a bar's own luxury adds this much to its drink price, up to the cap. */
+  barPricePerLuxury: 0.1,
+  barPriceMaxBonus: 12,
+  /** PROPOSED: guests treat each person already heading for or waiting at a bar as this many extra tiles of walking. */
+  barQueueAversion: 2,
+
+  // --- Away time ------------------------------------------------------------
+  /** PROPOSED: a gap this long between frames means the club was not running (hidden tab, sleep). */
+  awayGapMs: 5000,
+  /** PROPOSED: unattended clubs earn this share of a full house, after a minute, for at most 8 hours. */
+  awayIncomeShare: 0.05,
+  awayMinMs: 60_000,
+  awayMaxMs: 8 * 3_600_000,
 
   // --- Staff ----------------------------------------------------------------
   /** PROPOSED: hiring cost. Original hired Facebook friends; replaced by NPC staff here. */
@@ -120,7 +134,7 @@ export const tuning = {
   danceHappinessPerSec: 1.5,
   noMusicHappinessPerSec: -1.2,
   /** PROPOSED: thirst gained per second. Thirst >= 100 sends the guest to the bar. */
-  thirstPerSec: 2.2,
+  thirstPerSec: 3,
   /** PROPOSED: happiness lost when the bar is empty or service fails. */
   noDrinkPenalty: 20,
   /** PROPOSED: guests above this happiness raise popularity when they leave. */
