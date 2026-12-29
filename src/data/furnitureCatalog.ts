@@ -53,7 +53,11 @@ export type ArtStyle =
   | 'column'
   | 'brazier'
   | 'gargoyle'
-  | 'moonarch';
+  | 'moonarch'
+  | 'lightarch'
+  | 'glowcube'
+  | 'datatower'
+  | 'linetile';
 
 export interface FurnitureDef {
   id: string;
@@ -141,6 +145,11 @@ export const FURNITURE: readonly FurnitureDef[] = [
   f({ id: 'brazier_violet', name: 'Violet Flame Brazier', category: 'decor', kind: 'decor', price: 6500, requiredLevel: 8, w: 1, h: 1, luxury: 82, walkable: false, location: 'twilight_acropolis', art: { style: 'brazier', top: 0xb85cff, side: 0x2a2433, height: 48, glow: 0xb85cff } }),
   f({ id: 'gargoyle_stone', name: 'Watching Gargoyle', category: 'decor', kind: 'decor', price: 9000, requiredLevel: 9, w: 1, h: 1, luxury: 110, walkable: false, location: 'twilight_acropolis', art: { style: 'gargoyle', top: 0x8d879e, side: 0x514b62, height: 54, glow: 0xff4d6d } }),
   f({ id: 'arch_moon', name: 'Crescent Moon Arch', category: 'decor', kind: 'decor', price: 12000, requiredLevel: 10, w: 2, h: 1, luxury: 145, walkable: false, location: 'twilight_acropolis', art: { style: 'moonarch', top: 0xe6e0f0, side: 0x9a92ae, height: 78, glow: 0xb85cff } }),
+  // Neon Grid City exclusives (PROPOSED)
+  f({ id: 'floor_light_line', name: 'Light-Line Tile', category: 'floor', kind: 'dancefloor', price: 1800, requiredLevel: 12, w: 1, h: 1, luxury: 26, walkable: true, location: 'neon_grid', art: { style: 'linetile', top: 0x0a1620, side: 0x050b10, height: 2, glow: 0x19d7ff } }),
+  f({ id: 'cube_glow', name: 'Glow Cube', category: 'decor', kind: 'decor', price: 9500, requiredLevel: 12, w: 1, h: 1, luxury: 118, walkable: false, location: 'neon_grid', art: { style: 'glowcube', top: 0x7df9ff, side: 0x06222c, height: 34, glow: 0x19d7ff } }),
+  f({ id: 'tower_data', name: 'Data Tower', category: 'decor', kind: 'decor', price: 14000, requiredLevel: 13, w: 1, h: 1, luxury: 165, walkable: false, location: 'neon_grid', art: { style: 'datatower', top: 0x0f2c38, side: 0x0a1a22, height: 84, glow: 0x19d7ff } }),
+  f({ id: 'arch_light', name: 'Light Arch', category: 'decor', kind: 'decor', price: 18000, requiredLevel: 14, w: 2, h: 1, luxury: 205, walkable: false, location: 'neon_grid', art: { style: 'lightarch', top: 0x1a4a5a, side: 0x0a2632, height: 74, glow: 0x19d7ff } }),
   // Nashville exclusives (PROPOSED)
   f({ id: 'barrel_whiskey', name: 'Whiskey Barrel', category: 'decor', kind: 'decor', price: 5000, requiredLevel: 10, w: 1, h: 1, luxury: 70, walkable: false, location: 'nashville', art: { style: 'barrel', top: 0xb27a3f, side: 0x6b4423, height: 26 } }),
   f({ id: 'jukebox_retro', name: 'Retro Jukebox', category: 'decor', kind: 'decor', price: 10000, requiredLevel: 10, w: 1, h: 1, luxury: 120, walkable: false, location: 'nashville', art: { style: 'jukebox', top: 0xc9382a, side: 0x6a1710, height: 52, glow: 0xffd166 } }),

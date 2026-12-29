@@ -361,3 +361,12 @@ Inspect the screenshots in S7 and S9 (HUD and build mode). Measure the tile rati
 - **Twilight Acropolis** (level 8, $40,000): ruined marble colonnade with violet arches, torches and a crescent moon. Exclusive decor: Broken Marble Column, Violet Flame Brazier, Watching Gargoyle, Crescent Moon Arch. Songs (Hip-Hop): Moonlit Marble, Torchlight Cypher, Violet Arches, Gargoyle Bounce. All PROPOSED.
 - Tests: `away`, `goals` and `sprites` test files, plus Acropolis cases in `world.test.ts`. Screenshots: `twilight-acropolis.png`, `goals.png`, `map.png`.
 - Not done: the friends bar (left out on request) and the other five districts. Not tried on a physical phone, only an emulated one.
+
+## Neon Grid City opens (approved design, "5 · Locations" board)
+
+- Neon Grid City (level 12, $90,000) is now playable. Look: black floor with glowing cyan grid lines, teal walls with a skyline drawn in light, circuit traces with nodes above it, and cyan street lamps. The theme gained optional `wallCircuit` and `gridLine`; other districts are unchanged.
+- Exclusive items (PROPOSED, sold only there): Light-Line Tile (a dance floor tile), Glow Cube, Data Tower, Light Arch.
+- Local crowd: spiky hair, mohawks and beanies; +12% tips while the Electronic mix plays. Four own songs: Packet Avenue, Boot Sequence, Teal Horizon, Overclocked.
+- The board shows the towers on the skyline behind the club; the game has no backdrop, so they are on the walls instead.
+- Tests: `tests/unit/world.test.ts`. Screenshots: `neon-grid-city.png`, `map.png`.
+- Not done: the other four districts.

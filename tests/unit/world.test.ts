@@ -12,7 +12,7 @@ import { LocalSaveRepository, MemoryStore, SAVE_KEY } from '../../src/persistenc
 import { validateState } from '../../src/persistence/validate';
 
 /** Locations that are open today. */
-const OPEN = [STARTER_LOCATION, 'main_street', 'twilight_acropolis', 'nashville'];
+const OPEN = [STARTER_LOCATION, 'main_street', 'twilight_acropolis', 'nashville', 'neon_grid'];
 
 const rich = (): ClubState => ({ ...createNewClub(0), level: 12, cash: 1_000_000 });
 
@@ -58,8 +58,8 @@ describe('greyed-out locations cannot be entered', () => {
   it('the Game reports an error notice and changes nothing', () => {
     const game = new Game(rich(), createRng(1));
     const before = JSON.stringify(game.state);
-    expect(game.buyLocation('neon_grid').ok).toBe(false);
-    expect(game.travel('neon_grid').ok).toBe(false);
+    expect(game.buyLocation('gaslight').ok).toBe(false);
+    expect(game.travel('gaslight').ok).toBe(false);
     expect(JSON.stringify(game.state)).toBe(before);
   });
 });
@@ -168,6 +168,22 @@ describe('Twilight Acropolis', () => {
       expect(buyAndPlace(rich(), f.id, 4, 5).ok).toBe(false);
     }
     expect(LOCAL_PLAYLISTS.twilight_acropolis.hiphop!.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('Neon Grid City', () => {
+  it('opens at level 12 for $90,000 with its own decor and songs', () => {
+    expect(buyBlocker({ ...rich(), level: 11 }, 'neon_grid')).toMatch(/level/i);
+    expect(buyBlocker({ ...rich(), cash: 89_999 }, 'neon_grid')).toMatch(/cash/i);
+    const bought = buyLocation({ ...rich(), level: 14 }, 'neon_grid');
+    if (!bought.ok) throw new Error(bought.reason);
+    const own = FURNITURE.filter((f) => f.location === 'neon_grid');
+    expect(own.length).toBeGreaterThanOrEqual(4);
+    for (const f of own) {
+      expect(buyAndPlace(bought.state, f.id, 4, 5).ok).toBe(true);
+      expect(buyAndPlace({ ...rich(), level: 14 }, f.id, 4, 5).ok).toBe(false);
+    }
+    expect(LOCAL_PLAYLISTS.neon_grid.electronic!.length).toBeGreaterThanOrEqual(4);
   });
 });
 
