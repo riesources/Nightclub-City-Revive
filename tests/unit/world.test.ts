@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LOCATIONS, MAP_ROADS, STARTER_LOCATION, getLocation } from '../../src/data/locations';
 import { LOCAL_PLAYLISTS } from '../../src/audio/music';
+import { appearanceFromSeed, isValidAppearance } from '../../src/data/appearanceCatalog';
 import { FURNITURE } from '../../src/data/furnitureCatalog';
 import { buyAndPlace } from '../../src/domain/economy';
 import { createNewClub } from '../../src/domain/club';
@@ -12,7 +13,7 @@ import { LocalSaveRepository, MemoryStore, SAVE_KEY } from '../../src/persistenc
 import { validateState } from '../../src/persistence/validate';
 
 /** Locations that are open today. */
-const OPEN = [STARTER_LOCATION, 'main_street', 'twilight_acropolis', 'nashville', 'neon_grid'];
+const OPEN = [STARTER_LOCATION, 'main_street', 'twilight_acropolis', 'nashville', 'neon_grid', 'gaslight'];
 
 const rich = (): ClubState => ({ ...createNewClub(0), level: 12, cash: 1_000_000 });
 
@@ -58,8 +59,8 @@ describe('greyed-out locations cannot be entered', () => {
   it('the Game reports an error notice and changes nothing', () => {
     const game = new Game(rich(), createRng(1));
     const before = JSON.stringify(game.state);
-    expect(game.buyLocation('gaslight').ok).toBe(false);
-    expect(game.travel('gaslight').ok).toBe(false);
+    expect(game.buyLocation('las_vegas').ok).toBe(false);
+    expect(game.travel('las_vegas').ok).toBe(false);
     expect(JSON.stringify(game.state)).toBe(before);
   });
 });
@@ -184,6 +185,31 @@ describe('Neon Grid City', () => {
       expect(buyAndPlace({ ...rich(), level: 14 }, f.id, 4, 5).ok).toBe(false);
     }
     expect(LOCAL_PLAYLISTS.neon_grid.electronic!.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('Gaslight District', () => {
+  const lvl = (level: number, cash = 1_000_000): ClubState => ({ ...rich(), level, cash });
+
+  it('opens at level 15 for $130,000 with its own decor and songs', () => {
+    expect(buyBlocker(lvl(14), 'gaslight')).toMatch(/level/i);
+    expect(buyBlocker(lvl(15, 129_999), 'gaslight')).toMatch(/cash/i);
+    const bought = buyLocation(lvl(17), 'gaslight');
+    if (!bought.ok) throw new Error(bought.reason);
+    const own = FURNITURE.filter((f) => f.location === 'gaslight');
+    expect(own.length).toBeGreaterThanOrEqual(4);
+    for (const f of own) {
+      expect(buyAndPlace(bought.state, f.id, 4, 5).ok).toBe(true);
+      expect(buyAndPlace(lvl(17), f.id, 4, 5).ok).toBe(false);
+    }
+    expect(LOCAL_PLAYLISTS.gaslight.electronic!.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('brings top hats and goggles, which other districts do not hand out', () => {
+    const own = ['tophat', 'goggles'];
+    expect(getLocation('gaslight')!.guestHair).toEqual(expect.arrayContaining(own));
+    for (let seed = 1; seed < 400; seed++) expect(own).not.toContain(appearanceFromSeed(seed).hairStyle);
+    expect(isValidAppearance({ ...appearanceFromSeed(1), hairStyle: 'tophat' })).toBe(true);
   });
 });
 

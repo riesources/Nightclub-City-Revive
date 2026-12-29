@@ -14,6 +14,8 @@ The layout, characters, furniture and interface are modelled closely on historic
 
 ![Neon Grid City, the inside of a computer](docs/screenshots/neon-grid-city.png)
 
+![Gaslight District, brass, steam and green gas lamps](docs/screenshots/gaslight-district.png)
+
 | DJ card | Guest card | Decorate |
 |---|---|---|
 | ![DJ card](docs/screenshots/dj.png) | ![Guest card](docs/screenshots/guest.png) | ![Build mode](docs/screenshots/build.png) |
@@ -74,7 +76,7 @@ The `dist/` folder is plain static files. You can host it on any static web host
 - **Inventory:** click placed furniture and choose **Store** to keep it; place it again for free from the box tab in Decorate. **Clear Club** stores everything.
 - **Rotate:** press `R` while placing, or tap **Rotate** in the bar or on a furniture card, to turn items through all four directions.
 - **Goals:** click the trophy (top left) for goals and a daily cash reward. Your staff also earn a little while you are away.
-- **Map:** buy and travel between clubs. DJ Alley, Main Street, Twilight Acropolis, Nashville and Neon Grid City are open; each has its own look, decor and songs.
+- **Map:** buy and travel between clubs. DJ Alley, Main Street, Twilight Acropolis, Nashville, Neon Grid City and Gaslight District are open; each has its own look, decor and songs.
 - Drag to pan, and scroll or pinch to zoom. Click any guest to see their card.
 
 Your club saves automatically in your browser. Use **Settings** (gear icon) to export, import or reset your save.
@@ -122,7 +124,7 @@ The game is written in **TypeScript** and runs in any modern web browser.
 
 - **Away income**: a club with a DJ booth and a working bartender earns a little cash while you are away, for up to 8 hours. Parties and celebrity visits wait for you.
 
-Not built yet: neighbors/friends bar, and four of the nine locations. See [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md).
+Not built yet: neighbors/friends bar, and three of the nine locations. See [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md).
 
 ## Layout
 

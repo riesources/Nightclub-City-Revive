@@ -17,12 +17,14 @@ export function portrait(a: AvatarAppearance, size: number, opts: { full?: boole
   const ctx = c.getContext('2d');
   if (!ctx) return c;
   ctx.scale(dpr, dpr);
+  // a top hat stands taller than any hair, so draw the wearer a little smaller
+  const tall = a.hairStyle === 'tophat';
   if (opts.full) {
-    const scale = size / 82;
+    const scale = size / (tall ? 100 : 82);
     drawAvatar(new CanvasPainter(ctx), a, size / 2, size - 3 * scale, scale, { phase: 0.25, dancing: false, walking: false, arms: 'down', headphones: opts.headphones, shades: opts.shades, outfit: opts.outfit });
   } else {
-    const scale = size / 50;
-    drawAvatar(new CanvasPainter(ctx), a, size / 2, size * 1.68, scale, { phase: 0.25, dancing: false, walking: false, arms: 'down', headphones: opts.headphones, shades: opts.shades, outfit: opts.outfit });
+    const scale = size / (tall ? 65 : 50);
+    drawAvatar(new CanvasPainter(ctx), a, size / 2, size + 34 * scale, scale, { phase: 0.25, dancing: false, walking: false, arms: 'down', headphones: opts.headphones, shades: opts.shades, outfit: opts.outfit });
   }
   return c;
 }

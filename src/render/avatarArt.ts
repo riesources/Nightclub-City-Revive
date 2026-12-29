@@ -451,6 +451,45 @@ function drawHairFront(p: Painter, style: string, hair: number, hx: number, hy: 
       p.fill(0x1b1b1b);
       p.rect(hx - 12 * s, hy - 15 * s, 24 * s, 4 * s);
       break;
+    case 'tophat': {
+      // tall crown flaring at the top, brass-buckled band
+      p.fill(hair);
+      p.ellipse(hx, hy - 11 * s, 42 * s, 10 * s);
+      p.poly([
+        { x: hx - 11.5 * s, y: hy - 12 * s },
+        { x: hx - 13.5 * s, y: hy - 34 * s },
+        { x: hx + 13.5 * s, y: hy - 34 * s },
+        { x: hx + 11.5 * s, y: hy - 12 * s },
+      ]);
+      p.fill(shade(hair, 1.3));
+      p.ellipse(hx, hy - 34 * s, 27 * s, 6 * s);
+      p.fill(0x7a2f2f);
+      p.rect(hx - 12 * s, hy - 18.5 * s, 24 * s, 5 * s);
+      p.fill(0xd8b46a);
+      p.rect(hx - 3 * s, hy - 19 * s, 6 * s, 6 * s);
+      break;
+    }
+    case 'goggles':
+      // short hair with brass goggles pushed up on the forehead
+      cap();
+      p.fill(0x4a2f1c);
+      p.poly([
+        { x: hx - 17 * s, y: hy - 7 * s },
+        { x: hx - 15 * s, y: hy - 12 * s },
+        { x: hx + 15 * s, y: hy - 12 * s },
+        { x: hx + 17 * s, y: hy - 7 * s },
+      ]);
+      for (const d of [-1, 1]) {
+        p.fill(0xd8b46a);
+        p.circle(hx + d * 7 * s, hy - 11 * s, 6 * s);
+        p.fill(0x7fe0b0);
+        p.circle(hx + d * 7 * s, hy - 11 * s, 3.8 * s);
+        p.noStroke();
+        p.fill(0xffffff, 0.8);
+        p.circle(hx + d * 7 * s - 1.3 * s, hy - 12.3 * s, 1.2 * s);
+        p.stroke(1.2 * s, OUTLINE);
+      }
+      break;
     case 'cap':
       // flat cap: wide crown with a short peak
       cap();
@@ -478,7 +517,7 @@ function drawHairFront(p: Painter, style: string, hair: number, hx: number, hy: 
       p.roundRect(hx - 18 * s, hy - 7 * s, 36 * s, 6 * s, 3 * s);
       break;
   }
-  if (style !== 'fedora' && style !== 'beanie' && style !== 'mohawk' && style !== 'bald' && style !== 'cap') {
+  if (style !== 'fedora' && style !== 'tophat' && style !== 'goggles' && style !== 'beanie' && style !== 'mohawk' && style !== 'bald' && style !== 'cap') {
     // glossy highlight streak
     p.noStroke();
     p.fill(hi, 0.7);
