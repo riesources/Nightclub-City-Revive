@@ -805,6 +805,117 @@ export function drawFurniture(g: G, def: FurnitureDef, col: number, row: number,
       g.fillPoints(crescent(m.x, m.y, 9), true);
       break;
     }
+    case 'linetile': {
+      // black glass tile with two glowing rings of light and corner nodes
+      const glow = def.art.glow ?? 0x19d7ff;
+      drawPrism(g, col, row, w, h, 0, H, top, side, cfg, A);
+      const inset = (m: number) => corners(col + m, row + m, w - m * 2, h - m * 2, cfg).map((p) => up(p, H));
+      g.fillStyle(glow, (0.06 + 0.3 * pulse) * A);
+      g.fillPoints(inset(0.08), true);
+      g.lineStyle(5, glow, (0.1 + 0.2 * pulse) * A);
+      g.strokePoints(inset(0.12), true);
+      g.lineStyle(1.8, glow, (0.65 + 0.35 * pulse) * A);
+      g.strokePoints(inset(0.12), true);
+      g.lineStyle(1.4, 0x7df9ff, (0.35 + 0.65 * pulse) * A);
+      g.strokePoints(inset(0.32), true);
+      g.fillStyle(0xeaffff, A);
+      for (const p of inset(0.12)) g.fillCircle(p.x, p.y, 1.5);
+      break;
+    }
+    case 'lightarch': {
+      // free-standing arch of light between two dark emitters
+      const { L, box, pt } = lf;
+      const glow = def.art.glow ?? 0x19d7ff;
+      const S = (u: number, z: number): Pt => {
+        const q = pt(u, 0.5);
+        const p = gridToScreen(q.c, q.r, cfg);
+        return { x: p.x, y: p.y - z };
+      };
+      const curve = (r: number, z: number) => Array.from({ length: 21 }, (_, k) => {
+        const a = (k / 20) * Math.PI;
+        return S(L / 2 + Math.cos(a) * r, 10 + Math.sin(a) * z);
+      });
+      for (const u of [0.06, L - 0.42]) {
+        const b = box(u, 0.32, 0.36, 0.36);
+        drawPrism(g, b[0], b[1], b[2], b[3], 0, 10, top, side, cfg, A);
+      }
+      const outer = L / 2 - 0.24;
+      g.fillStyle(glow, (0.05 + 0.1 * pulse) * A);
+      g.fillPoints(curve(outer, H - 12), true);
+      for (const [width, colour, alpha] of [[14, glow, 0.1 + 0.12 * pulse], [7, glow, 0.35 + 0.25 * pulse], [3, 0xeaffff, 0.95]] as const) {
+        g.lineStyle(width, colour, alpha * A);
+        g.strokePoints(curve(outer, H - 12), false);
+      }
+      g.lineStyle(1.5, glow, (0.4 + 0.5 * pulse) * A);
+      g.strokePoints(curve(outer - 0.2, H - 24), false);
+      break;
+    }
+    case 'glowcube': {
+      // see-through cube of light with a bright core
+      const glow = def.art.glow ?? 0x19d7ff;
+      const base = corners(col + 0.16, row + 0.16, 0.68, 0.68, cfg);
+      const lo = base.map((p) => up(p, 4));
+      const hi = base.map((p) => up(p, H));
+      g.fillStyle(glow, (0.1 + 0.16 * pulse) * A);
+      g.fillEllipse(centre.x, centre.y, 58, 28);
+      g.fillStyle(side, 0.75 * A);
+      g.fillPoints([lo[3], lo[2], lo[1], hi[1], hi[0], hi[3]], true);
+      g.lineStyle(1, glow, 0.5 * A);
+      for (const k of [1, 3]) g.lineBetween(lo[0].x, lo[0].y, lo[k].x, lo[k].y);
+      g.lineBetween(lo[0].x, lo[0].y, hi[0].x, hi[0].y);
+      const y = centre.y - (H + 4) / 2;
+      g.fillStyle(glow, (0.2 + 0.25 * pulse) * A);
+      g.fillCircle(centre.x, y, 11 + pulse * 2);
+      g.fillStyle(0xeaffff, (0.7 + 0.3 * pulse) * A);
+      g.fillCircle(centre.x, y, 4.5 + pulse);
+      g.fillStyle(glow, (0.16 + 0.16 * pulse) * A);
+      g.fillPoints([lo[3], lo[2], hi[2], hi[3]], true);
+      g.fillStyle(glow, (0.26 + 0.16 * pulse) * A);
+      g.fillPoints([lo[2], lo[1], hi[1], hi[2]], true);
+      g.fillStyle(top, (0.4 + 0.15 * pulse) * A);
+      g.fillPoints(hi, true);
+      g.lineStyle(2, 0x7df9ff, A);
+      g.strokePoints(hi, true);
+      for (const k of [1, 2, 3]) g.lineBetween(lo[k].x, lo[k].y, hi[k].x, hi[k].y);
+      g.strokePoints([lo[3], lo[2], lo[1]], false);
+      break;
+    }
+    case 'datatower': {
+      // stepped black tower outlined in light, windows blinking with the beat
+      const glow = def.art.glow ?? 0x19d7ff;
+      const step = (m: number, z0: number, z1: number, seed: number) => {
+        const s = 1 - m * 2;
+        drawPrism(g, col + m, row + m, s, s, z0, z1 - z0, top, side, cfg, A, false);
+        const b = corners(col + m, row + m, s, s, cfg);
+        const lo = b.map((p) => up(p, z0));
+        const hi = b.map((p) => up(p, z1));
+        for (let v = 0; v < Math.floor((z1 - z0 - 5) / 7); v++) {
+          for (let k = 0; k < 4; k++) {
+            const [from, to] = k < 2 ? [lo[3], lo[2]] : [lo[2], lo[1]];
+            const p = lerp(from, to, k % 2 ? 0.7 : 0.3);
+            const on = (v * 3 + k * 2 + seed) % 3;
+            g.fillStyle(on === 0 ? 0xeaffff : glow, (on === 1 ? 0.25 + 0.65 * pulse : 0.9 - 0.5 * pulse) * A);
+            g.fillRect(p.x - 1.8, p.y - 8 - v * 7, 3.6, 3);
+          }
+        }
+        for (const [width, alpha] of [[4, 0.12 + 0.12 * pulse], [1.4, 0.95]] as const) {
+          g.lineStyle(width, glow, alpha * A);
+          g.strokePoints(hi, true);
+          for (const k of [1, 2, 3]) g.lineBetween(lo[k].x, lo[k].y, hi[k].x, hi[k].y);
+          g.strokePoints([lo[3], lo[2], lo[1]], false);
+        }
+      };
+      step(0.14, 0, H * 0.5, 0);
+      step(0.26, H * 0.5, H * 0.8, 1);
+      const tip = up(centre, H * 0.8);
+      g.lineStyle(1.8, glow, A);
+      g.lineBetween(tip.x, tip.y, tip.x, centre.y - H);
+      g.fillStyle(0xff3df2, (0.25 + 0.3 * pulse) * A);
+      g.fillCircle(tip.x, centre.y - H, 6);
+      g.fillStyle(0xffd6fb, A);
+      g.fillCircle(tip.x, centre.y - H, 2.2);
+      break;
+    }
     case 'diamondtile': {
       // white light tile with an orange diamond inlay (S10 patterned floors)
       drawPrism(g, col, row, w, h, 0, H, shade(top, 0.85), side, cfg, A);

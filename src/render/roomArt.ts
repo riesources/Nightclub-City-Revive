@@ -51,12 +51,13 @@ export function drawRoom(g: IsoGfx, room: { cols: number; rows: number }, locati
     }
   }
   // Street lamps on the front kerbs (the back kerbs are hidden behind the walls)
+  const lampGlow = theme.gridLine ?? 0xffd98a;
   const lamps: [number, number][] = [[3, rows + 0.5], [cols - 3, rows + 0.5], [cols + 0.5, 3], [cols + 0.5, rows - 3]];
   for (const [lc, lr] of lamps) {
     const lp = gridToScreen(lc, lr, cfg);
-    g.fillStyle(0xffd98a, 0.22);
+    g.fillStyle(lampGlow, 0.22);
     g.fillCircle(lp.x, lp.y - 44, 26);
-    g.fillStyle(0xffd98a, 0.18);
+    g.fillStyle(lampGlow, 0.18);
     g.fillEllipse(lp.x, lp.y, 70, 30);
     g.lineStyle(4, 0x7a7b92, 1);
     g.lineBetween(lp.x, lp.y, lp.x, lp.y - 40);
@@ -74,6 +75,23 @@ export function drawRoom(g: IsoGfx, room: { cols: number; rows: number }, locati
       const alt = theme.floorPattern === 'planks' ? (r % 2 === 1) : (c + r) % 2 === 1;
       const base = theme.floorAlt !== undefined && alt ? theme.floorAlt : theme.floor;
       drawTileDiamond(g, c, r, 1, 1, cfg, shade(base, k), 1, shade(0x2c2d33, k), 0.9);
+    }
+  }
+
+  // Glowing grid (Neon Grid City): a soft wide line under a thin bright one
+  if (theme.gridLine !== undefined) {
+    for (const [width, alpha] of [[4, 0.14], [1.2, 0.8]] as const) {
+      g.lineStyle(width, theme.gridLine, alpha);
+      for (let c = 0; c <= cols; c++) {
+        const a = gridToScreen(c, 0, cfg);
+        const b = gridToScreen(c, rows, cfg);
+        g.lineBetween(a.x, a.y, b.x, b.y);
+      }
+      for (let r = 0; r <= rows; r++) {
+        const a = gridToScreen(0, r, cfg);
+        const b = gridToScreen(cols, r, cfg);
+        g.lineBetween(a.x, a.y, b.x, b.y);
+      }
     }
   }
 
@@ -192,13 +210,14 @@ export function drawRoom(g: IsoGfx, room: { cols: number; rows: number }, locati
       }
     }
   };
-  if (theme.wallStripe === undefined && theme.wallBoards === undefined && theme.wallArches === undefined) {
+  if (theme.wallStripe === undefined && theme.wallBoards === undefined && theme.wallArches === undefined && theme.wallCircuit === undefined) {
     for (let c = 1; c + 3 <= cols; c += 3) {
       if (c <= doorCol + 1 && c + 2 >= doorCol) continue;
       alcove((u) => gridToScreen(u, 0, cfg), c + 0.15, c + 2.85, c);
     }
     for (let r = 1; r + 3 <= rows; r += 3) alcove((u) => gridToScreen(0, u, cfg), r + 0.15, r + 2.85, r + 7);
   }
+  if (theme.wallCircuit !== undefined) drawCircuitWalls(g, room, theme.wallCircuit, cfg);
   if (theme.wallArches !== undefined) drawRuins(g, room, theme.wallArches, cfg);
   // skirting shadow
   g.fillStyle(0x000000, 0.25);
@@ -321,4 +340,79 @@ function drawRuins(g: IsoGfx, room: { cols: number; rows: number }, glow: number
   };
   wall((u) => gridToScreen(u, 0, cfg), room.cols, 1, (u) => u <= door && u + 2 > door, -1);
   wall((u) => gridToScreen(0, u, cfg), room.rows, 0.88, () => false, 4);
+}
+
+/** Outline heights of the light towers, in wall pixels; repeats along the wall. */
+const SKYLINE = [44, 62, 34, 70, 50, 28, 58, 40];
+
+/**
+ * Neon Grid City walls: the inside of a computer. A skyline of towers drawn in
+ * light, a horizon line, and circuit traces with glowing nodes running above.
+ */
+function drawCircuitWalls(g: IsoGfx, room: { cols: number; rows: number }, light: number, cfg: IsoConfig): void {
+  const door = entranceCell(room).col;
+  const bright = 0x7df9ff;
+  const wall = (at: (u: number) => { x: number; y: number }, n: number, k: number, isDoor: (u: number) => boolean, shift: number) => {
+    const P = (u: number, z: number) => {
+      const q = at(u);
+      return { x: q.x, y: q.y - z };
+    };
+    const line = (u0: number, z0: number, u1: number, z1: number) => {
+      const a = P(u0, z0);
+      const b = P(u1, z1);
+      g.lineBetween(a.x, a.y, b.x, b.y);
+    };
+    const glowLine = (u0: number, z0: number, u1: number, z1: number, colour = light) => {
+      g.lineStyle(4.5, colour, 0.18 * k);
+      line(u0, z0, u1, z1);
+      g.lineStyle(1.3, colour, 0.95 * k);
+      line(u0, z0, u1, z1);
+    };
+    for (let u = 0; u < n; u++) {
+      if (isDoor(u)) continue;
+      const i = (u + shift) % SKYLINE.length;
+      const top = SKYLINE[i];
+      const a = u + 0.14;
+      const b = u + 0.86 - (i % 3) * 0.1;
+      const shape = [P(a, 9), P(b, 9), P(b, top), P(a, top)];
+      g.fillStyle(0x041017, 1);
+      g.fillPoints(shape, true);
+      g.fillStyle(light, (i % 2 ? 0.26 : 0.12) * k);
+      g.fillPoints(shape, true);
+      g.lineStyle(4, light, 0.16 * k);
+      g.strokePoints(shape, true);
+      g.lineStyle(1.3, light, 0.95 * k);
+      g.strokePoints(shape, true);
+      // lit windows, a few dark
+      const mid = (a + b) / 2;
+      for (let z = 15; z < top - 6; z += 7) {
+        for (const w of [a + (mid - a) * 0.5, mid + (b - mid) * 0.5]) {
+          if ((z * 3 + u * 5 + Math.round(w * 10)) % 4 === 0) continue;
+          g.fillStyle(bright, 0.75 * k);
+          g.fillPoints([P(w - 0.08, z), P(w + 0.08, z), P(w + 0.08, z + 3), P(w - 0.08, z + 3)], true);
+        }
+      }
+      if (i % 3 === 0) glowLine(mid, top, mid, top + 7);
+    }
+    // horizon and top light line, broken at the door
+    glowLine(0, WALL_H - 7, n, WALL_H - 7);
+    for (let u = 0; u < n; u++) if (!isDoor(u)) glowLine(u, 7, u + 1, 7);
+    // circuit traces: run level, step down, and end in a node
+    for (let u = 0; u + 2 <= n; u += 2) {
+      const z = WALL_H - 13;
+      const end = u + 1.55;
+      glowLine(u + 0.1, z, u + 1, z, bright);
+      glowLine(u + 1, z, u + 1.25, z - 5, bright);
+      glowLine(u + 1.25, z - 5, end, z - 5, bright);
+      for (const [nu, nz] of [[u + 0.1, z], [end, z - 5]] as const) {
+        const p = P(nu, nz);
+        g.fillStyle(light, 0.3 * k);
+        g.fillCircle(p.x, p.y, 4.5);
+        g.fillStyle(0xeaffff, k);
+        g.fillCircle(p.x, p.y, 1.8);
+      }
+    }
+  };
+  wall((u) => gridToScreen(u, 0, cfg), room.cols, 1, (u) => u === door || u === door + 1, 0);
+  wall((u) => gridToScreen(0, u, cfg), room.rows, 0.85, () => false, 3);
 }

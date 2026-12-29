@@ -90,6 +90,15 @@ export const LOCAL_PLAYLISTS: Record<string, Partial<Record<Genre, Track[]>>> = 
       { name: 'Gargoyle Bounce', bpm: 98, root: 41, swing: 0.08, lead: 'stab', kick: [1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0], snare: BACKBEAT, hat: [1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1], bass: [0, X, X, X, X, 0, X, X, 0, X, X, X, X, X, 1, X], chords: [0, 1, 0, 10] },
     ],
   },
+  // Neon Grid City: driving machine music, arpeggios and octave bass
+  neon_grid: {
+    electronic: [
+      { name: 'Packet Avenue', bpm: 126, root: 40, swing: 0, lead: 'arp', kick: FOUR, snare: BACKBEAT, hat: OFFHAT, bass: [0, X, 0, 12, 0, X, 0, 12, 0, X, 0, 12, 0, 3, 7, 12], chords: [0, 8, 3, 10] },
+      { name: 'Boot Sequence', bpm: 118, root: 38, swing: 0, lead: 'bell', kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0], hat: [1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1], bass: [0, 0, X, 0, 0, X, 0, 0, X, 0, 0, X, 5, X, 3, X], chords: [0, 5, 8, 7] },
+      { name: 'Teal Horizon', bpm: 108, root: 43, swing: 0, lead: 'pluck', kick: [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], snare: BACKBEAT, hat: [1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1], bass: [0, X, 0, X, 0, X, 0, X, 7, X, 7, X, 10, X, 7, X], chords: [0, 3, 10, 5] },
+      { name: 'Overclocked', bpm: 136, root: 45, swing: 0, lead: 'stab', kick: FOUR, snare: [0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0], hat: [0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1], bass: [0, 12, 0, 0, 12, 0, 0, 12, 0, 12, 0, 0, 10, 0, 7, 0], chords: [0, 1, 0, 8], perc: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1] },
+    ],
+  },
   // Nashville: country-pop two-steps with plucked guitar-style leads and walking bass
   nashville: {
     pop: [
