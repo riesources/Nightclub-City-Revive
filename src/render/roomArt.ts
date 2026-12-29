@@ -1,6 +1,7 @@
 import { STARTER_LOCATION, getLocation } from '../data/locations';
 import { entranceCell, reservedCells } from '../domain/grid';
 import type { IsoGfx } from './canvasGraphics';
+import { gear } from './gear';
 import { crescent } from './crescent';
 import { drawTileDiamond } from './furnitureArt';
 import { gridToScreen, type IsoConfig } from './isoProjection';
@@ -51,7 +52,7 @@ export function drawRoom(g: IsoGfx, room: { cols: number; rows: number }, locati
     }
   }
   // Street lamps on the front kerbs (the back kerbs are hidden behind the walls)
-  const lampGlow = theme.gridLine ?? 0xffd98a;
+  const lampGlow = theme.lamp ?? theme.gridLine ?? 0xffd98a;
   const lamps: [number, number][] = [[3, rows + 0.5], [cols - 3, rows + 0.5], [cols + 0.5, 3], [cols + 0.5, rows - 3]];
   for (const [lc, lr] of lamps) {
     const lp = gridToScreen(lc, lr, cfg);
@@ -75,6 +76,17 @@ export function drawRoom(g: IsoGfx, room: { cols: number; rows: number }, locati
       const alt = theme.floorPattern === 'planks' ? (r % 2 === 1) : (c + r) % 2 === 1;
       const base = theme.floorAlt !== undefined && alt ? theme.floorAlt : theme.floor;
       drawTileDiamond(g, c, r, 1, 1, cfg, shade(base, k), 1, shade(0x2c2d33, k), 0.9);
+      if (theme.floorPattern === 'cobbles') {
+        // nine worn stones to a tile, each a slightly different grey-brown
+        for (let i = 0; i < 9; i++) {
+          const p = gridToScreen(c + ((i % 3) + 0.5) / 3, r + (Math.floor(i / 3) + 0.5) / 3, cfg);
+          const tone = 1.12 + ((c * 7 + r * 13 + i * 5) % 6) * 0.09;
+          g.fillStyle(shade(base, k * tone), 1);
+          g.fillEllipse(p.x, p.y, cfg.tileW * 0.29, cfg.tileH * 0.29);
+          g.fillStyle(0xfff0d0, 0.07);
+          g.fillEllipse(p.x - 1.5, p.y - 1, cfg.tileW * 0.15, cfg.tileH * 0.12);
+        }
+      }
     }
   }
 
@@ -210,13 +222,14 @@ export function drawRoom(g: IsoGfx, room: { cols: number; rows: number }, locati
       }
     }
   };
-  if (theme.wallStripe === undefined && theme.wallBoards === undefined && theme.wallArches === undefined && theme.wallCircuit === undefined) {
+  if (theme.wallStripe === undefined && theme.wallBoards === undefined && theme.wallArches === undefined && theme.wallCircuit === undefined && theme.wallCopper === undefined) {
     for (let c = 1; c + 3 <= cols; c += 3) {
       if (c <= doorCol + 1 && c + 2 >= doorCol) continue;
       alcove((u) => gridToScreen(u, 0, cfg), c + 0.15, c + 2.85, c);
     }
     for (let r = 1; r + 3 <= rows; r += 3) alcove((u) => gridToScreen(0, u, cfg), r + 0.15, r + 2.85, r + 7);
   }
+  if (theme.wallCopper !== undefined) drawCopperWalls(g, room, theme.wallCopper, cfg);
   if (theme.wallCircuit !== undefined) drawCircuitWalls(g, room, theme.wallCircuit, cfg);
   if (theme.wallArches !== undefined) drawRuins(g, room, theme.wallArches, cfg);
   // skirting shadow
@@ -415,4 +428,110 @@ function drawCircuitWalls(g: IsoGfx, room: { cols: number; rows: number }, light
   };
   wall((u) => gridToScreen(u, 0, cfg), room.cols, 1, (u) => u === door || u === door + 1, 0);
   wall((u) => gridToScreen(0, u, cfg), room.rows, 0.85, () => false, 3);
+}
+
+/**
+ * Gaslight District walls: riveted copper plates with brass pipes along the
+ * top, meshed gears and pressure gauges, and a tower clock on the left wall.
+ */
+function drawCopperWalls(g: IsoGfx, room: { cols: number; rows: number }, brass: number, cfg: IsoConfig): void {
+  const door = entranceCell(room).col;
+  const ink = 0x160f22;
+  const wall = (at: (u: number) => { x: number; y: number }, n: number, plate: number, k: number, isDoor: (u: number) => boolean, clockAt: number) => {
+    const P = (u: number, z: number) => {
+      const q = at(u);
+      return { x: q.x, y: q.y - z };
+    };
+    const unit = Math.abs(at(1).x - at(0).x);
+    const disc = (u: number, z: number, r: number, pts = gear(28).map((p) => ({ x: p.x / Math.hypot(p.x, p.y), y: p.y / Math.hypot(p.x, p.y) }))) => pts.map((p) => P(u + (p.x * r) / unit, z + p.y * r));
+    // plates, two rows of them, each with a rivet in every corner
+    for (let u = 0; u < n; u++) {
+      for (let row = 0; row < 2; row++) {
+        const z0 = 3 + row * 39;
+        const quad = [P(u + 0.03, z0), P(u + 0.97, z0), P(u + 0.97, z0 + 37), P(u + 0.03, z0 + 37)];
+        g.fillStyle(shade(plate, 0.92 + ((u * 5 + row * 3) % 4) * 0.07), 1);
+        g.fillPoints(quad, true);
+        g.lineStyle(1.2, 0x3a2412, 0.85);
+        g.strokePoints(quad, true);
+        g.fillStyle(shade(0xd8b46a, k), 1);
+        for (const [du, dz] of [[0.12, 5], [0.88, 5], [0.12, 32], [0.88, 32]] as const) {
+          const p = P(u + du, z0 + dz);
+          g.fillCircle(p.x, p.y, 1.3);
+        }
+      }
+    }
+    const pipe = (u0: number, z0: number, u1: number, z1: number, width: number) => {
+      const a = P(u0, z0);
+      const b = P(u1, z1);
+      g.lineStyle(width + 2.4, ink, 1);
+      g.lineBetween(a.x, a.y, b.x, b.y);
+      g.lineStyle(width, shade(brass, k), 1);
+      g.lineBetween(a.x, a.y, b.x, b.y);
+      g.lineStyle(width * 0.3, shade(0xffe6ae, k), 0.8);
+      g.lineBetween(a.x, a.y - width * 0.22, b.x, b.y - width * 0.22);
+    };
+    const wheel = (u: number, z: number, r: number, teeth: number, colour: number, phase: number) => {
+      const shape = disc(u, z, r, gear(teeth, phase));
+      g.fillStyle(shade(colour, k), 1);
+      g.fillPoints(shape, true);
+      g.lineStyle(1.3, ink, 0.9);
+      g.strokePoints(shape, true);
+      g.fillStyle(shade(colour, k * 0.62), 1);
+      g.fillPoints(disc(u, z, r * 0.55), true);
+      g.fillStyle(shade(0xf0d490, k), 1);
+      g.fillPoints(disc(u, z, r * 0.2), true);
+    };
+    const gauge = (u: number, z: number, turn: number) => {
+      g.fillStyle(ink, 1);
+      g.fillPoints(disc(u, z, 10.5), true);
+      g.fillStyle(shade(brass, k * 1.1), 1);
+      g.fillPoints(disc(u, z, 9.5), true);
+      g.fillStyle(shade(0xf4ead0, k), 1);
+      g.fillPoints(disc(u, z, 7), true);
+      const c = P(u, z);
+      const tip = P(u + (Math.cos(turn) * 5.5) / unit, z + Math.sin(turn) * 5.5);
+      g.lineStyle(1.6, 0xb0201c, 1);
+      g.lineBetween(c.x, c.y, tip.x, tip.y);
+    };
+    // drop pipes, fittings first so the main pipe sits on top
+    for (let u = 2; u < n; u += 4) if (!isDoor(u) && !isDoor(u - 1)) pipe(u, 4, u, WALL_H - 9, 4);
+    pipe(0, WALL_H - 9, n, WALL_H - 9, 6);
+    for (let u = 1; u < n; u += 2) {
+      g.fillStyle(ink, 1);
+      g.fillPoints([P(u - 0.1, WALL_H - 14.5), P(u + 0.1, WALL_H - 14.5), P(u + 0.1, WALL_H - 3.5), P(u - 0.1, WALL_H - 3.5)], true);
+      g.fillStyle(shade(brass, k * 1.2), 1);
+      g.fillPoints([P(u - 0.07, WALL_H - 13.5), P(u + 0.07, WALL_H - 13.5), P(u + 0.07, WALL_H - 4.5), P(u - 0.07, WALL_H - 4.5)], true);
+    }
+    for (let u = 0; u + 4 <= n; u += 4) {
+      const inClock = clockAt >= 0 && Math.abs(u + 1 - clockAt) < 2;
+      if (!inClock && !isDoor(u) && !isDoor(u + 1)) {
+        wheel(u + 0.75, 40, 17, 12, brass, 0);
+        wheel(u + 1.38, 60, 10.5, 8, 0xa8642e, 0.35);
+      }
+      if (!isDoor(u + 2) && !isDoor(u + 3) && !(clockAt >= 0 && Math.abs(u + 3 - clockAt) < 1.4)) gauge(u + 3, 52, 0.8 + (u % 3) * 0.7);
+    }
+    if (clockAt >= 0) {
+      wheel(clockAt, 46, 33, 24, brass, 0);
+      g.fillStyle(ink, 1);
+      g.fillPoints(disc(clockAt, 46, 26), true);
+      g.fillStyle(shade(0xf2e4b4, k), 1);
+      g.fillPoints(disc(clockAt, 46, 24), true);
+      for (let h = 0; h < 12; h++) {
+        const a = (h / 12) * Math.PI * 2;
+        const p = P(clockAt + (Math.cos(a) * 20) / unit, 46 + Math.sin(a) * 20);
+        g.fillStyle(ink, 1);
+        g.fillCircle(p.x, p.y, h % 3 === 0 ? 1.8 : 1);
+      }
+      const c = P(clockAt, 46);
+      for (const [a, len, w] of [[Math.PI * 0.72, 11, 2.6], [Math.PI * 0.5, 17, 1.8]] as const) {
+        const p = P(clockAt + (Math.cos(a) * len) / unit, 46 + Math.sin(a) * len);
+        g.lineStyle(w, ink, 1);
+        g.lineBetween(c.x, c.y, p.x, p.y);
+      }
+      g.fillStyle(brass, 1);
+      g.fillCircle(c.x, c.y, 2.4);
+    }
+  };
+  wall((u) => gridToScreen(u, 0, cfg), room.cols, 0x7a5230, 1, (u) => u === door || u === door + 1, -1);
+  wall((u) => gridToScreen(0, u, cfg), room.rows, 0x65432a, 0.86, () => false, 5);
 }

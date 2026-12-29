@@ -99,6 +99,15 @@ export const LOCAL_PLAYLISTS: Record<string, Partial<Record<Genre, Track[]>>> = 
       { name: 'Overclocked', bpm: 136, root: 45, swing: 0, lead: 'stab', kick: FOUR, snare: [0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0], hat: [0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1], bass: [0, 12, 0, 0, 12, 0, 0, 12, 0, 12, 0, 0, 10, 0, 7, 0], chords: [0, 1, 0, 8], perc: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1] },
     ],
   },
+  // Gaslight District: clockwork electro-swing, ticking hats, music-box bells and pub piano
+  gaslight: {
+    electronic: [
+      { name: 'Brass Monocle', bpm: 116, root: 43, swing: 0.18, lead: 'piano', kick: FOUR, snare: BACKBEAT, hat: [1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1], bass: [0, X, X, X, 7, X, X, X, 0, X, X, X, 7, X, 10, X], chords: [0, 5, 7, 0] },
+      { name: 'Clockwork Waltzer', bpm: 104, root: 40, swing: 0.1, lead: 'bell', kick: [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], snare: BACKBEAT, hat: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], bass: [0, X, X, 3, X, X, 7, X, 0, X, X, 3, X, X, 8, X], chords: [0, 8, 5, 7], perc: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1] },
+      { name: 'Steam Pressure', bpm: 124, root: 38, swing: 0.06, lead: 'stab', kick: FOUR, snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1], hat: OFFHAT, bass: [0, X, 0, X, X, 0, X, 3, 0, X, 0, X, X, 5, X, 3], chords: [0, 3, 5, 8] },
+      { name: 'Foggy Lamplighter', bpm: 96, root: 45, swing: 0.14, lead: 'pluck', kick: [1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0], snare: BACKBEAT, hat: [1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1], bass: [0, X, X, X, X, X, 3, X, 5, X, X, X, 3, X, X, X], chords: [0, 10, 8, 7] },
+    ],
+  },
   // Nashville: country-pop two-steps with plucked guitar-style leads and walking bass
   nashville: {
     pop: [

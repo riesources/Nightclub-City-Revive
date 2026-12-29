@@ -3,6 +3,7 @@ import type { FurnitureDef } from '../data/furnitureCatalog';
 import { gridToScreen, type IsoConfig } from './isoProjection';
 import { shade } from './painter';
 import { crescent } from './crescent';
+import { gear } from './gear';
 import { localFrame } from '../domain/grid';
 
 /**
@@ -803,6 +804,144 @@ export function drawFurniture(g: G, def: FurnitureDef, col: number, row: number,
       g.fillCircle(m.x, m.y, 15);
       g.fillStyle(0xfff3c4, A);
       g.fillPoints(crescent(m.x, m.y, 9), true);
+      break;
+    }
+    case 'gearwall': {
+      // open iron frame full of meshed gears that rock with the beat
+      const { L, box, pt } = lf;
+      const S = (u: number, z: number): Pt => {
+        const q = pt(u, 0.5);
+        const p = gridToScreen(q.c, q.r, cfg);
+        return { x: p.x, y: p.y - z };
+      };
+      const unit = Math.abs(S(1, 0).x - S(0, 0).x);
+      const wheel = (u: number, z: number, r: number, teeth: number, colour: number, phase: number) => {
+        const shape = gear(teeth, phase).map((p) => S(u + (p.x * r) / unit, z + p.y * r));
+        const hub = (k: number) => Array.from({ length: 20 }, (_, i) => S(u + (Math.cos((i / 20) * Math.PI * 2) * r * k) / unit, z + Math.sin((i / 20) * Math.PI * 2) * r * k));
+        g.fillStyle(colour, A);
+        g.fillPoints(shape, true);
+        g.lineStyle(1.2, OUT, 0.85 * A);
+        g.strokePoints(shape, true);
+        g.fillStyle(shade(colour, 0.55), A);
+        g.fillPoints(hub(0.55), true);
+        g.fillStyle(0xf0d490, A);
+        g.fillPoints(hub(0.2), true);
+      };
+      g.fillStyle(0x1c130c, 0.7 * A);
+      g.fillPoints([S(0.14, 5), S(L - 0.14, 5), S(L - 0.14, H - 5), S(0.14, H - 5)], true);
+      const t = pulse * 0.45;
+      wheel(0.68, 34, 22, 14, top, t);
+      wheel(1.4, 48, 14, 10, 0xb87333, 0.4 - t * 1.4);
+      wheel(1.42, 18, 10, 8, shade(top, 0.8), t * 1.75);
+      for (const u of [0.04, L - 0.2]) {
+        const b = box(u, 0.38, 0.16, 0.24);
+        drawPrism(g, b[0], b[1], b[2], b[3], 0, H, shade(side, 1.5), side, cfg, A);
+      }
+      for (const z of [4, H - 3]) {
+        const a = S(0.1, z);
+        const b = S(L - 0.1, z);
+        g.lineStyle(6, OUT, A);
+        g.lineBetween(a.x, a.y, b.x, b.y);
+        g.lineStyle(3.8, shade(side, 1.4), A);
+        g.lineBetween(a.x, a.y, b.x, b.y);
+      }
+      break;
+    }
+    case 'gaslamp': {
+      // cast-iron street lamp with a green gas flame in a glass lantern
+      const { x, y } = centre;
+      const glow = def.art.glow ?? 0x9affaa;
+      drawPrism(g, col + 0.32, row + 0.32, 0.36, 0.36, 0, 7, shade(side, 1.6), side, cfg, A);
+      g.lineStyle(6, OUT, A);
+      g.lineBetween(x, y - 7, x, y - H + 24);
+      g.lineStyle(3.8, shade(side, 1.5), A);
+      g.lineBetween(x, y - 7, x, y - H + 24);
+      g.lineStyle(2, top, A);
+      g.lineBetween(x - 8, y - H + 28, x + 8, y - H + 28);
+      g.fillStyle(top, A);
+      g.fillEllipse(x, y - 22, 8, 4);
+      const cy = y - H + 14;
+      g.fillStyle(glow, (0.1 + 0.12 * pulse) * A);
+      g.fillCircle(x, cy, 25);
+      g.fillCircle(x, cy, 16);
+      const glass = [{ x: x - 5, y: cy + 10 }, { x: x + 5, y: cy + 10 }, { x: x + 9, y: cy - 6 }, { x: x - 9, y: cy - 6 }];
+      g.fillStyle(glow, (0.3 + 0.2 * pulse) * A);
+      g.fillPoints(glass, true);
+      const ht = 8 + pulse * 4;
+      g.fillStyle(0xe8ffe8, A);
+      g.fillPoints([{ x: x - 2.6, y: cy + 6 }, { x: x + 2.6, y: cy + 6 }, { x: x + 1.8, y: cy + 6 - ht * 0.5 }, { x, y: cy + 6 - ht }, { x: x - 1.8, y: cy + 6 - ht * 0.5 }], true);
+      g.lineStyle(1.6, side, A);
+      g.strokePoints(glass, true);
+      g.fillStyle(top, A);
+      g.fillPoints([{ x: x - 11, y: cy - 6 }, { x: x + 11, y: cy - 6 }, { x: x + 4, y: cy - 13 }, { x: x - 4, y: cy - 13 }], true);
+      g.lineStyle(1.2, OUT, 0.8 * A);
+      g.strokePoints([{ x: x - 11, y: cy - 6 }, { x: x + 11, y: cy - 6 }, { x: x + 4, y: cy - 13 }, { x: x - 4, y: cy - 13 }], true);
+      g.fillStyle(top, A);
+      g.fillCircle(x, cy - 14.5, 2.2);
+      break;
+    }
+    case 'steamvent': {
+      // copper boiler vent puffing with the beat
+      const { x, y } = centre;
+      g.fillStyle(0x000000, 0.25 * A);
+      g.fillEllipse(x, y + 1, 36, 17);
+      const body = [{ x: x - 14, y: y - 1 }, { x: x + 14, y: y - 1 }, { x: x + 14, y: y - 18 }, { x: x - 14, y: y - 18 }];
+      g.fillStyle(side, A);
+      g.fillPoints(body, true);
+      g.fillEllipse(x, y - 1, 28, 13);
+      g.fillStyle(top, A);
+      g.fillPoints([{ x: x - 10, y: y + 2 }, { x: x + 1, y: y + 5 }, { x: x + 1, y: y - 16 }, { x: x - 10, y: y - 16 }], true);
+      g.fillStyle(0xf0d490, A);
+      for (const dx of [-11, -5, 2, 9]) g.fillCircle(x + dx, y - 1 + (Math.abs(dx) < 6 ? 3 : 1), 1.3);
+      g.fillStyle(shade(top, 1.2), A);
+      g.fillEllipse(x, y - 18, 28, 13);
+      g.lineStyle(1.2, OUT, 0.8 * A);
+      g.strokeEllipse(x, y - 18, 28, 13);
+      g.fillStyle(0x1c130c, A);
+      g.fillEllipse(x, y - 18, 19, 8.5);
+      g.lineStyle(1.4, shade(side, 1.3), A);
+      for (const dx of [-5, 0, 5]) g.lineBetween(x + dx, y - 21, x + dx, y - 15);
+      for (let k = 0; k < 4; k++) {
+        const rise = k * 9 + pulse * 7;
+        g.fillStyle(0xeef2ea, (0.42 - k * 0.085) * A);
+        g.fillEllipse(x + Math.sin(k * 1.9 + pulse) * 5, y - 22 - rise, 13 + k * 5 + pulse * 3, 9 + k * 3);
+      }
+      break;
+    }
+    case 'pipeorgan': {
+      // walnut console with ranks of brass pipes, their mouths lit green
+      const { L, box, pt } = lf;
+      const glow = def.art.glow ?? 0x9affaa;
+      const b = box(0.06, 0.2, L - 0.12, 0.6);
+      const rank = [0.55, 0.72, 0.9, 1, 0.9, 0.72, 0.55];
+      const pipes = rank.map((k, i) => {
+        const q = pt(0.24 + ((L - 0.48) * i) / (rank.length - 1), 0.5);
+        const p = gridToScreen(q.c, q.r, cfg);
+        return { x: p.x, y: p.y - 24, h: (H - 26) * k, i };
+      });
+      drawPrism(g, b[0], b[1], b[2], b[3], 0, 26, shade(side, 1.5), side, cfg, A);
+      for (const p of pipes.sort((m, n) => m.y - n.y)) {
+        g.fillStyle(OUT, A);
+        g.fillRect(p.x - 4.4, p.y - p.h - 0.8, 8.8, p.h + 1.6);
+        g.fillStyle(top, A);
+        g.fillRect(p.x - 3.4, p.y - p.h, 6.8, p.h);
+        g.fillStyle(0xfff3c4, 0.75 * A);
+        g.fillRect(p.x - 2.4, p.y - p.h + 1, 1.6, p.h - 2);
+        g.fillStyle(shade(top, 0.65), A);
+        g.fillRect(p.x + 1.6, p.y - p.h, 1.8, p.h);
+        g.fillStyle(0x2a1a10, A);
+        g.fillEllipse(p.x, p.y - p.h, 7.4, 3.4);
+        const lit = p.i % 2 ? pulse : 1 - pulse;
+        g.fillStyle(glow, (0.3 + 0.7 * lit) * A);
+        g.fillTriangle(p.x - 2.6, p.y - 8, p.x + 2.6, p.y - 8, p.x, p.y - 14);
+      }
+      // brass studs along both visible sides of the console
+      const f = faces(b[0], b[1], b[2], b[3], 0, 26, cfg);
+      g.fillStyle(top, A);
+      for (const side2 of [f.left, f.right]) for (const u of [0.15, 0.5, 0.85]) {
+        const p = side2(u, 0.5);
+        g.fillCircle(p.x, p.y, 2);
+      }
       break;
     }
     case 'linetile': {

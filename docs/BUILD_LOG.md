@@ -370,3 +370,14 @@ Inspect the screenshots in S7 and S9 (HUD and build mode). Measure the tile rati
 - The board shows the towers on the skyline behind the club; the game has no backdrop, so they are on the walls instead.
 - Tests: `tests/unit/world.test.ts`. Screenshots: `neon-grid-city.png`, `map.png`.
 - Not done: the other four districts.
+
+## Gaslight District opens (approved design, "5 · Locations" board)
+
+- Gaslight District (level 15, $130,000) is now playable. The price is PROPOSED. Look: cobblestone floor, riveted copper walls with brass pipes, meshed gears, gauges and a tower clock, and green gas street lamps. The theme gained optional `wallCopper`, `lamp` and a `cobbles` floor pattern; other districts are unchanged.
+- Exclusive decor (PROPOSED, sold only there): Steam Vent, Green Gas Lamp, Clockwork Gear Wall, Brass Pipe Organ.
+- Two new head styles, Top Hat and Goggles (PROPOSED). They are free in the dressing room; guests wear them only in this district.
+- Dressing room: the item list wraps into rows, since nothing showed that it scrolled sideways. Portraits shrink a little for a top hat so it is not cut off.
+- +12% tips while the Electronic mix plays. Four own songs: Brass Monocle, Clockwork Waltzer, Steam Pressure, Foggy Lamplighter.
+- The board shows chimneys and a clock tower behind the club; the game has no backdrop, so the clock is on the wall.
+- Tests: `tests/unit/world.test.ts`. Screenshots: `gaslight-district.png`, `map.png`.
+- Not done: Las Vegas, New York and Tokyo.

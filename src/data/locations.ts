@@ -28,8 +28,12 @@ export interface LocationTheme {
   wallCircuit?: number;
   /** Glowing lines between the floor tiles; the street lamps match. */
   gridLine?: number;
-  /** How floorAlt is used: a checkerboard (default) or planks running one way. */
-  floorPattern?: 'checker' | 'planks';
+  /** Brass colour of riveted copper walls with pipes, gears, gauges and a tower clock. */
+  wallCopper?: number;
+  /** Street lamp light; warm white if not set. */
+  lamp?: number;
+  /** How the floor is laid: a checkerboard (default), planks running one way, or cobblestones. */
+  floorPattern?: 'checker' | 'planks' | 'cobbles';
 }
 
 export interface LocationDef {
@@ -62,7 +66,7 @@ export const LOCATIONS: LocationDef[] = [
   { id: 'twilight_acropolis', name: 'Twilight Acropolis', tagline: 'Marble ruins under a crescent moon', requiredLevel: 8, price: 40_000, playable: true, signatureMix: 'hiphop', guestHair: ['mohawk', 'long', 'spiky'], pos: { x: 16, y: 50 }, theme: theme(0x2e2258, 0x241a48, 0x6d6686, [0x4a4352, 0x423b4a], [0x1b1620, 0x16121a], 0xb85cff, { floorAlt: 0x575070, wallArches: 0xb85cff }) },
   { id: 'nashville', name: 'Nashville', tagline: 'Brick, neon and a stage', requiredLevel: 10, price: 60_000, playable: true, signatureMix: 'pop', guestHair: ['cap', 'ponytail', 'fedora'], pos: { x: 44, y: 46 }, theme: theme(0x5b3a28, 0x45291c, 0x8f5f31, [0x5d4f45, 0x54473d], [0x211c19, 0x1b1714], 0xffb347, { floorAlt: 0x7e5128, floorPattern: 'planks', wallBoards: 0x6b4630 }) },
   { id: 'neon_grid', name: 'Neon Grid City', tagline: 'Glowing lines in the dark', requiredLevel: 12, price: 90_000, playable: true, signatureMix: 'electronic', guestHair: ['spiky', 'mohawk', 'beanie'], pos: { x: 83, y: 80 }, theme: theme(0x0f3a4a, 0x0a2c3a, 0x0a1620, [0x12303c, 0x0f2933], [0x0a151c, 0x081117], 0x19d7ff, { wallCircuit: 0x19d7ff, gridLine: 0x19d7ff }) },
-  { id: 'gaslight', name: 'Gaslight District', tagline: 'Steampunk streets (coming later)', requiredLevel: 15, price: 0, playable: false, signatureMix: 'club_mix', guestHair: [], pos: { x: 20, y: 22 }, theme: theme(0x4a2744, 0x34264f, 0x45464e, [0x4a4b58, 0x42434f], [0x1d1e26, 0x191a21], 0xe8c15a) },
+  { id: 'gaslight', name: 'Gaslight District', tagline: 'Brass, steam and green gas lamps', requiredLevel: 15, price: 130_000, playable: true, signatureMix: 'electronic', guestHair: ['tophat', 'goggles', 'tophat', 'bun'], pos: { x: 20, y: 22 }, theme: theme(0x7a5230, 0x5f3f26, 0x4a433a, [0x4c4a3e, 0x434136], [0x24241f, 0x1e1e1a], 0xc89a4a, { floorPattern: 'cobbles', wallCopper: 0xc89a4a, lamp: 0x9affaa }) },
   { id: 'las_vegas', name: 'Las Vegas', tagline: 'Bright lights (coming later)', requiredLevel: 18, price: 0, playable: false, signatureMix: 'club_mix', guestHair: [], pos: { x: 47, y: 20 }, theme: theme(0x4a2744, 0x34264f, 0x45464e, [0x4a4b58, 0x42434f], [0x1d1e26, 0x191a21], 0xe8c15a) },
   { id: 'new_york', name: 'New York', tagline: 'The big city (coming later)', requiredLevel: 20, price: 0, playable: false, signatureMix: 'club_mix', guestHair: [], pos: { x: 70, y: 28 }, theme: theme(0x4a2744, 0x34264f, 0x45464e, [0x4a4b58, 0x42434f], [0x1d1e26, 0x191a21], 0xe8c15a) },
   { id: 'tokyo', name: 'Tokyo', tagline: 'After-hours (coming later)', requiredLevel: 25, price: 0, playable: false, signatureMix: 'club_mix', guestHair: [], pos: { x: 88, y: 42 }, theme: theme(0x4a2744, 0x34264f, 0x45464e, [0x4a4b58, 0x42434f], [0x1d1e26, 0x191a21], 0xe8c15a) },

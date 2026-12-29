@@ -57,7 +57,11 @@ export type ArtStyle =
   | 'lightarch'
   | 'glowcube'
   | 'datatower'
-  | 'linetile';
+  | 'linetile'
+  | 'gearwall'
+  | 'gaslamp'
+  | 'steamvent'
+  | 'pipeorgan';
 
 export interface FurnitureDef {
   id: string;
@@ -150,6 +154,11 @@ export const FURNITURE: readonly FurnitureDef[] = [
   f({ id: 'cube_glow', name: 'Glow Cube', category: 'decor', kind: 'decor', price: 9500, requiredLevel: 12, w: 1, h: 1, luxury: 118, walkable: false, location: 'neon_grid', art: { style: 'glowcube', top: 0x7df9ff, side: 0x06222c, height: 34, glow: 0x19d7ff } }),
   f({ id: 'tower_data', name: 'Data Tower', category: 'decor', kind: 'decor', price: 14000, requiredLevel: 13, w: 1, h: 1, luxury: 165, walkable: false, location: 'neon_grid', art: { style: 'datatower', top: 0x0f2c38, side: 0x0a1a22, height: 84, glow: 0x19d7ff } }),
   f({ id: 'arch_light', name: 'Light Arch', category: 'decor', kind: 'decor', price: 18000, requiredLevel: 14, w: 2, h: 1, luxury: 205, walkable: false, location: 'neon_grid', art: { style: 'lightarch', top: 0x1a4a5a, side: 0x0a2632, height: 74, glow: 0x19d7ff } }),
+  // Gaslight District exclusives (PROPOSED)
+  f({ id: 'vent_steam', name: 'Steam Vent', category: 'decor', kind: 'decor', price: 11000, requiredLevel: 15, w: 1, h: 1, luxury: 130, walkable: false, location: 'gaslight', art: { style: 'steamvent', top: 0xb87333, side: 0x6a4220, height: 58 } }),
+  f({ id: 'lamp_gas', name: 'Green Gas Lamp', category: 'decor', kind: 'decor', price: 13500, requiredLevel: 15, w: 1, h: 1, luxury: 160, walkable: false, location: 'gaslight', art: { style: 'gaslamp', top: 0xc89a4a, side: 0x2c2e26, height: 82, glow: 0x9affaa } }),
+  f({ id: 'wall_gears', name: 'Clockwork Gear Wall', category: 'decor', kind: 'decor', price: 20000, requiredLevel: 16, w: 2, h: 1, luxury: 228, walkable: false, location: 'gaslight', art: { style: 'gearwall', top: 0xc89a4a, side: 0x5a3a1e, height: 70 } }),
+  f({ id: 'organ_pipes', name: 'Brass Pipe Organ', category: 'decor', kind: 'decor', price: 28000, requiredLevel: 17, w: 2, h: 1, luxury: 310, walkable: false, location: 'gaslight', art: { style: 'pipeorgan', top: 0xd8b46a, side: 0x4a2a18, height: 90, glow: 0x9affaa } }),
   // Nashville exclusives (PROPOSED)
   f({ id: 'barrel_whiskey', name: 'Whiskey Barrel', category: 'decor', kind: 'decor', price: 5000, requiredLevel: 10, w: 1, h: 1, luxury: 70, walkable: false, location: 'nashville', art: { style: 'barrel', top: 0xb27a3f, side: 0x6b4423, height: 26 } }),
   f({ id: 'jukebox_retro', name: 'Retro Jukebox', category: 'decor', kind: 'decor', price: 10000, requiredLevel: 10, w: 1, h: 1, luxury: 120, walkable: false, location: 'nashville', art: { style: 'jukebox', top: 0xc9382a, side: 0x6a1710, height: 52, glow: 0xffd166 } }),

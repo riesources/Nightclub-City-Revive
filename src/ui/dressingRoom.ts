@@ -53,7 +53,7 @@ export function openDressingRoom(current: AvatarAppearance, onSave: (a: AvatarAp
     g.addColorStop(1, 'rgba(120,180,255,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    drawAvatar(new CanvasPainter(ctx), draft, 130, 288, 3.4, { phase: (performance.now() / 1600) % 1, dancing: false, walking: false, arms: 'down' });
+    drawAvatar(new CanvasPainter(ctx), draft, 130, 288, draft.hairStyle === 'tophat' ? 2.85 : 3.4, { phase: (performance.now() / 1600) % 1, dancing: false, walking: false, arms: 'down' });
     raf = requestAnimationFrame(paint);
   };
 
